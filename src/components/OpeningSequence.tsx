@@ -28,8 +28,8 @@ export const OpeningSequence: React.FC<{ onComplete: () => void }> = ({ onComple
       window.setTimeout(() => { setPhase('intercept'); sounds.play('radar'); }, 4100),
       window.setTimeout(() => sounds.play('launch_strike'), 4300),
       window.setTimeout(() => { setPhase('detonation'); sounds.play('triple_boom'); }, 5050),
-      window.setTimeout(() => setPhase('handoff'), 5700),
-      window.setTimeout(finish, 6500),
+      window.setTimeout(() => setPhase('handoff'), 6800),
+      window.setTimeout(finish, 7600),
     ];
     return () => timers.forEach(window.clearTimeout);
   }, []);
@@ -53,9 +53,15 @@ export const OpeningSequence: React.FC<{ onComplete: () => void }> = ({ onComple
           <span className="opening-missile-fin opening-missile-fin-top" /><span className="opening-missile-fin opening-missile-fin-bottom" />
           <span className="opening-missile-flame" /><span className="opening-missile-vapor" />
         </div>
+        <div className="opening-value-tag opening-value-missile">
+          <small>INBOUND ASSET</small><strong>12 M $</strong><span>3.2 T METAL</span>
+        </div>
         <div className="opening-patriot">
           <span className="opening-patriot-nose" /><span className="opening-patriot-body" /><span className="opening-patriot-fin" />
           <span className="opening-patriot-flame" />
+        </div>
+        <div className="opening-value-tag opening-value-patriot">
+          <small>COUNTER-ASSET</small><strong>6 M $</strong><span>1.8 T METAL</span>
         </div>
       </div>
 
@@ -65,6 +71,16 @@ export const OpeningSequence: React.FC<{ onComplete: () => void }> = ({ onComple
         {debris.map((piece, index) => (
           <i key={index} style={{ '--dx': `${piece.x}px`, '--dy': `${piece.y}px`, '--delay': `${piece.delay}ms` } as React.CSSProperties} />
         ))}
+      </div>
+      <div className="opening-value-total">
+        <small>TOTAL CONSUMED</small>
+        <strong>18 M $</strong>
+        <span>5 T MÉTAL</span>
+        <div className="opening-value-ash">
+          {Array.from({ length: 28 }, (_, index) => (
+            <i key={index} style={{ '--ash': index, '--ash-x': `${((index * 29) % 74) - 37}px` } as React.CSSProperties} />
+          ))}
+        </div>
       </div>
 
       <div className="opening-altitude">
