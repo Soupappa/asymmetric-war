@@ -101,21 +101,41 @@
     z-index: 2;
   }
 
+  .faction-panel-coalition {
+    border-color: hsl(var(--coalition-primary) / 0.5) !important;
+    box-shadow:
+      inset 0 0 24px -14px hsl(var(--coalition-primary) / calc(0.25 + var(--faction-energy, 0.5) * 0.35)),
+      0 0 10px -4px hsl(var(--coalition-glow) / calc(0.25 + var(--faction-energy, 0.5) * 0.45));
+  }
+
+  .faction-panel-regime {
+    border-color: hsl(var(--regime-primary) / 0.5) !important;
+    box-shadow:
+      inset 0 0 26px -15px hsl(var(--regime-primary) / calc(0.22 + var(--faction-energy, 0.5) * 0.4)),
+      0 0 10px -4px hsl(var(--regime-glow) / calc(0.2 + var(--faction-energy, 0.5) * 0.45));
+  }
+
   .faction-panel-coalition::before {
-    padding: 1px;
+    padding: 2px;
     background: linear-gradient(105deg,
-      transparent 5%,
-      hsl(var(--coalition-primary) / 0.15) 32%,
-      hsl(var(--coalition-glow) / 0.95) 49%,
-      white 50%,
-      hsl(var(--coalition-primary) / 0.2) 62%,
-      transparent 92%) 0 0 / 230% 100%;
+      transparent 0 8%,
+      hsl(var(--coalition-primary) / 0.65) 14%,
+      hsl(var(--coalition-glow) / 1) 18%,
+      white 19%,
+      transparent 25% 39%,
+      hsl(var(--coalition-primary) / 0.6) 45%,
+      white 49%,
+      hsl(var(--coalition-glow) / 0.9) 52%,
+      transparent 59% 73%,
+      hsl(var(--coalition-primary) / 0.7) 79%,
+      white 82%,
+      transparent 90%) 0 0 / 260% 100%;
     -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
     -webkit-mask-composite: xor;
     mask-composite: exclude;
-    opacity: calc(0.12 + var(--faction-energy, 0.5) * 0.88);
-    filter: drop-shadow(0 0 calc(2px + var(--faction-energy, 0.5) * 5px) hsl(var(--coalition-glow) / 0.8));
-    animation: coalition-current 3.2s linear infinite, energy-breathe 2.4s ease-in-out infinite;
+    opacity: calc(0.42 + var(--faction-energy, 0.5) * 0.58);
+    filter: drop-shadow(0 0 calc(4px + var(--faction-energy, 0.5) * 7px) hsl(var(--coalition-glow) / 0.95));
+    animation: coalition-current 2.5s linear infinite, energy-breathe 1.9s ease-in-out infinite;
   }
 
   .faction-panel-coalition::after {
@@ -133,13 +153,19 @@
 
   .faction-panel-regime::before {
     background:
-      radial-gradient(circle, hsl(var(--regime-glow) / 0.95) 0 1px, transparent 1.6px) 0 0 / calc(18px - var(--faction-density, 0.5) * 10px) 2px repeat-x,
-      radial-gradient(circle, hsl(var(--regime-glow) / 0.8) 0 1px, transparent 1.6px) 100% 100% / calc(18px - var(--faction-density, 0.5) * 10px) 2px repeat-x,
-      radial-gradient(circle, hsl(var(--regime-primary) / 0.85) 0 1px, transparent 1.6px) 0 0 / 2px calc(18px - var(--faction-density, 0.5) * 10px) repeat-y,
-      radial-gradient(circle, hsl(var(--regime-glow) / 0.8) 0 1px, transparent 1.6px) 100% 0 / 2px calc(18px - var(--faction-density, 0.5) * 10px) repeat-y;
-    opacity: calc(0.12 + var(--faction-energy, 0.5) * 0.88);
-    filter: drop-shadow(0 0 calc(1px + var(--faction-energy, 0.5) * 4px) hsl(var(--regime-glow) / 0.75));
-    animation: regime-grains 2.1s linear infinite, ember-flicker 1.3s steps(4, end) infinite;
+      radial-gradient(circle, white 0 0.7px, hsl(var(--regime-glow) / 1) 0.9px 1.8px, transparent 2.2px) 0 0 / calc(14px - var(--faction-density, 0.5) * 7px) 3px repeat-x,
+      radial-gradient(circle, hsl(var(--regime-glow) / 1) 0 1.7px, transparent 2.2px) 100% 100% / calc(14px - var(--faction-density, 0.5) * 7px) 3px repeat-x,
+      radial-gradient(circle, hsl(var(--regime-primary) / 1) 0 1.7px, transparent 2.2px) 0 0 / 3px calc(14px - var(--faction-density, 0.5) * 7px) repeat-y,
+      radial-gradient(circle, white 0 0.6px, hsl(var(--regime-glow) / 0.95) 0.8px 1.7px, transparent 2.2px) 100% 0 / 3px calc(14px - var(--faction-density, 0.5) * 7px) repeat-y;
+    opacity: calc(0.38 + var(--faction-energy, 0.5) * 0.62);
+    filter: drop-shadow(0 0 calc(3px + var(--faction-energy, 0.5) * 6px) hsl(var(--regime-glow) / 0.95));
+    animation: regime-grains 1.65s linear infinite, ember-flicker 0.95s steps(4, end) infinite;
+  }
+
+  .faction-panel-regime::after {
+    inset: 1px;
+    border: 1px solid hsl(var(--regime-primary) / calc(0.15 + var(--faction-energy, 0.5) * 0.3));
+    box-shadow: inset 0 0 7px hsl(var(--regime-glow) / calc(0.12 + var(--faction-energy, 0.5) * 0.28));
   }
 
   .faction-column.is-defeated .faction-panel::before,
@@ -255,7 +281,34 @@
   .stock-command-row {
     display: flex;
     gap: 2px;
-    margin-top: 4px;
+    margin-top: 2px;
+  }
+
+  .stock-command-labels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 5px;
+    font-family: var(--font-display);
+    font-size: 6px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .stock-command-labels span {
+    padding: 0 4px 2px;
+    color: hsl(var(--muted-foreground) / 0.7);
+    border-bottom: 1px solid hsl(var(--border) / 0.65);
+  }
+
+  .stock-command-labels span:last-child {
+    text-align: right;
+    color: hsl(var(--regime-primary) / 0.85);
+    border-bottom-color: hsl(var(--regime-primary) / 0.5);
+  }
+
+  .faction-column-coalition .stock-command-labels span:last-child {
+    color: hsl(var(--coalition-primary) / 0.9);
+    border-bottom-color: hsl(var(--coalition-primary) / 0.55);
   }
 
   .stock-command {
@@ -293,6 +346,26 @@
     background: hsl(var(--regime-primary) / 0.04);
   }
 
+  .stock-command-buy {
+    color: hsl(var(--muted-foreground));
+    border-color: hsl(var(--border) / 0.9);
+    background: hsl(var(--secondary) / 0.24);
+  }
+
+  .stock-command-buy span {
+    color: hsl(var(--primary) / 0.8);
+    opacity: 0.82;
+  }
+
+  .stock-command-launch {
+    font-weight: 700;
+  }
+
+  .stock-command-launch-start {
+    margin-left: 3px;
+    box-shadow: -4px 0 0 -3px hsl(var(--border));
+  }
+
   .stock-command:hover:not(:disabled) {
     background: hsl(var(--secondary));
   }
@@ -309,6 +382,13 @@
     border-color: hsl(var(--regime-primary) / 0.75);
     background: hsl(var(--regime-primary) / 0.18);
     box-shadow: inset 0 0 10px hsl(var(--regime-primary) / 0.12), 0 0 7px -2px hsl(var(--regime-glow));
+  }
+
+  .stock-command-buy.is-active {
+    color: hsl(var(--primary));
+    border-color: hsl(var(--primary) / 0.65);
+    background: hsl(var(--primary) / 0.12);
+    box-shadow: inset 0 0 8px hsl(var(--primary) / 0.08), 0 0 6px -3px hsl(var(--primary));
   }
 
   .stock-command:disabled {
@@ -375,25 +455,93 @@
   }
 
   .war-room {
-    height: 174px;
+    height: 190px;
     overflow: hidden;
   }
 
-  .war-metrics-grid {
+  .war-accounting-layout {
     display: grid;
-    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-columns: 1.35fr 3fr 1.25fr;
+    min-height: 66px;
     border: 1px solid hsl(var(--border) / 0.7);
     background: hsl(var(--background) / 0.42);
   }
 
-  .war-metric {
+  .war-total-cost {
     min-width: 0;
-    padding: 5px 7px;
-    border-right: 1px solid hsl(var(--border) / 0.55);
+    padding: 7px 10px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    border-right: 1px solid hsl(var(--primary) / 0.25);
+    background: linear-gradient(110deg, hsl(var(--primary) / 0.1), transparent 72%);
   }
 
-  .war-metric:last-child {
+  .war-total-cost > span {
+    color: hsl(var(--primary) / 0.72);
+    font-family: var(--font-display);
+    font-size: 7px;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+
+  .war-total-cost > strong {
+    margin-top: 1px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: hsl(var(--primary));
+    font-family: var(--font-display);
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-shadow: 0 0 10px hsl(var(--primary) / 0.24);
+  }
+
+  .war-total-cost > small {
+    display: flex;
+    gap: 8px;
+    margin-top: 2px;
+    font-family: var(--font-mono);
+    font-size: 6px;
+    text-transform: uppercase;
+  }
+
+  .war-total-cost i {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-style: normal;
+  }
+
+  .war-primary-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 1fr);
+    border-right: 1px solid hsl(var(--border) / 0.7);
+  }
+
+  .war-derivatives {
+    display: grid;
+    grid-template-rows: repeat(2, 1fr);
+    background: hsl(var(--muted) / 0.13);
+  }
+
+  .war-metric {
+    min-width: 0;
+    padding: 4px 7px;
+    border-right: 1px solid hsl(var(--border) / 0.55);
+    border-bottom: 1px solid hsl(var(--border) / 0.45);
+  }
+
+  .war-primary-metrics .war-metric:nth-child(3n),
+  .war-derivatives .war-metric {
     border-right: 0;
+  }
+
+  .war-primary-metrics .war-metric:nth-last-child(-n + 3),
+  .war-derivatives .war-metric:last-child {
+    border-bottom: 0;
   }
 
   .war-metric > span {
@@ -412,9 +560,9 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    margin-top: 2px;
+    margin-top: 1px;
     font-family: var(--font-display);
-    font-size: 9px;
+    font-size: 11px;
     font-style: normal;
     font-weight: 600;
     text-transform: uppercase;
@@ -425,6 +573,23 @@
     font-family: var(--font-mono);
     font-size: 7px;
     font-style: normal;
+  }
+
+  .war-derivatives .war-metric {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .war-derivatives .war-metric > span {
+    font-size: 6px;
+    letter-spacing: 0.06em;
+  }
+
+  .war-derivatives .war-metric strong {
+    font-family: var(--font-mono);
+    font-size: 8px;
+    font-weight: 500;
   }
 
   .absurd-log-line {

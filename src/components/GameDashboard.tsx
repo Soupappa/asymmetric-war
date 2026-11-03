@@ -201,12 +201,14 @@ const MicroBtn: React.FC<{
   children: React.ReactNode;
   title: string;
   wide?: boolean;
-}> = ({ onClick, disabled, active, side, children, title, wide }) => (
+  kind?: 'buy' | 'launch';
+  className?: string;
+}> = ({ onClick, disabled, active, side, children, title, wide, kind = 'buy', className }) => (
   <button
     onClick={onClick}
     disabled={disabled}
     title={title}
-    className={`stock-command ${wide ? 'stock-command-wide' : ''} ${active ? 'is-active' : ''} ${side === 'coalition' ? 'stock-command-coalition' : 'stock-command-regime'}`}
+    className={`stock-command stock-command-${kind} ${wide ? 'stock-command-wide' : ''} ${active ? 'is-active' : ''} ${side === 'coalition' ? 'stock-command-coalition' : 'stock-command-regime'} ${className ?? ''}`}
   >
     {children}
   </button>
@@ -781,27 +783,29 @@ export default function GameDashboard() {
             <Panel title="STOCKPILE" side="coalition">
               <StockDisplay label="Strikes" stock={state.coalition.strikeStock.stock} producing={state.coalition.strikeStock.producing}
                 progress={state.coalition.strikeStock.productionProgress} time={effectiveStrikeTime} side="coalition" />
+              <div className="stock-command-labels stock-command-labels-coalition"><span>Buy / produce</span><span>Launch</span></div>
               <div className="stock-command-row">
                 <MicroBtn wide side="coalition" onClick={() => handleAction(buyStrike)} disabled={!canPlayCoalition} title={`Order ${coalitionIndustrial.strikeBatch} strikes; adds $${(auto.strikeOrderDebt * coalitionIndustrial.strikeBatch).toLocaleString()} debt`}>
                   ↓{coalitionIndustrial.strikeBatch} <span>+$ {formatCompact(auto.strikeOrderDebt * coalitionIndustrial.strikeBatch)}</span>
                 </MicroBtn>
                 <MicroBtn side="coalition" active={state.coalition.strikeStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'strike')} title="Automatic strike orders">A↓</MicroBtn>
-                <MicroBtn side="coalition" onClick={() => handleStrike(1)} disabled={!canPlayCoalition || state.coalition.strikeStock.stock < 1} title="Fire one strike">⚡1</MicroBtn>
-                <MicroBtn side="coalition" onClick={() => handleStrike(5)} disabled={!canPlayCoalition || state.coalition.strikeStock.stock < 5} title="Fire five strikes">×5</MicroBtn>
-                <MicroBtn side="coalition" active={state.coalition.strikeStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'strike')} title="Automatic strike launch">A↑</MicroBtn>
+                <MicroBtn kind="launch" className="stock-command-launch-start" side="coalition" onClick={() => handleStrike(1)} disabled={!canPlayCoalition || state.coalition.strikeStock.stock < 1} title="Fire one strike">⚡1</MicroBtn>
+                <MicroBtn kind="launch" side="coalition" onClick={() => handleStrike(5)} disabled={!canPlayCoalition || state.coalition.strikeStock.stock < 5} title="Fire five strikes">×5</MicroBtn>
+                <MicroBtn kind="launch" side="coalition" active={state.coalition.strikeStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'strike')} title="Automatic strike launch">A↑</MicroBtn>
               </div>
 
               <div className="border-t border-border mt-2 pt-2" />
               <StockDisplay label="Fighters" stock={state.coalition.fighterStock.stock} producing={state.coalition.fighterStock.producing}
                 progress={state.coalition.fighterStock.productionProgress} time={effectiveFighterTime} side="coalition" />
+              <div className="stock-command-labels stock-command-labels-coalition"><span>Buy / produce</span><span>Launch</span></div>
               <div className="stock-command-row">
                 <MicroBtn wide side="coalition" onClick={() => handleAction(buyFighter)} disabled={!canPlayCoalition} title={`Order ${coalitionIndustrial.fighterBatch} fighters; adds $${(auto.fighterOrderDebt * coalitionIndustrial.fighterBatch).toLocaleString()} debt`}>
                   ↓{coalitionIndustrial.fighterBatch} <span>+$ {formatCompact(auto.fighterOrderDebt * coalitionIndustrial.fighterBatch)}</span>
                 </MicroBtn>
                 <MicroBtn side="coalition" active={state.coalition.fighterStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'fighter')} title="Automatic fighter orders">A↓</MicroBtn>
-                <MicroBtn side="coalition" onClick={() => handleFighters(2)} disabled={!canPlayCoalition || state.coalition.fighterStock.stock < 2} title="Send two fighters on patrol">🚁2</MicroBtn>
-                <MicroBtn side="coalition" onClick={() => handleFighters(5)} disabled={!canPlayCoalition || state.coalition.fighterStock.stock < 5} title="Send five fighters on patrol">×5</MicroBtn>
-                <MicroBtn side="coalition" active={state.coalition.fighterStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'fighter')} title="Automatic fighter patrols">A↑</MicroBtn>
+                <MicroBtn kind="launch" className="stock-command-launch-start" side="coalition" onClick={() => handleFighters(2)} disabled={!canPlayCoalition || state.coalition.fighterStock.stock < 2} title="Send two fighters on patrol">🚁2</MicroBtn>
+                <MicroBtn kind="launch" side="coalition" onClick={() => handleFighters(5)} disabled={!canPlayCoalition || state.coalition.fighterStock.stock < 5} title="Send five fighters on patrol">×5</MicroBtn>
+                <MicroBtn kind="launch" side="coalition" active={state.coalition.fighterStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'fighter')} title="Automatic fighter patrols">A↑</MicroBtn>
               </div>
 
               {state.coalition.flyingFighters.length > 0 && (
@@ -897,15 +901,24 @@ export default function GameDashboard() {
             </div>
           </Panel>
           <Panel title="SITUATION // THE COST OF NOTHING" className="war-room shrink-0">
-            <div className="war-metrics-grid">
-              <MetricChip label="Machine" value={<>{state.ledger.industrialEra.replace('-', ' ')} <i>×{formatCompact(state.ledger.industrialScale)}</i></>} tone={state.ledger.industrialEra === 'black-hole' ? 'text-danger' : 'text-primary'} />
-              <MetricChip label="Status quo" value={formatUsd(state.ledger.costOfStatusQuo)} tone="text-primary" />
-              <MetricChip label="Burn / tick" value={formatUsd(state.ledger.burnRateUsdPerTick)} tone="text-warning" />
-              <MetricChip label="Movement" value={state.ledger.strategicMovementRate.toExponential(1)} tone="text-muted-foreground" />
-              <MetricChip label="Metal" value={`${formatCompact(state.ledger.materialCommittedTons)} t`} />
-              <MetricChip label="Payload / cover" value={<><span className="text-regime">{regimeIndustrial.dronePayload}×</span> / <span className="text-coalition">{coalitionIndustrial.interceptorCoverage}×</span></>} />
-              <MetricChip label="Intercept" value={`${interceptionPct}%`} tone={interceptionPct > 80 ? 'text-success' : interceptionPct > 50 ? 'text-warning' : 'text-danger'} />
-              <MetricChip label="Bases M/C/F" value={`${militaryBases.length}/${aliveBases.filter(b => b.type === 'civilian').length}/${aliveBases.filter(b => b.type === 'fake').length}`} />
+            <div className="war-accounting-layout">
+              <div className="war-total-cost">
+                <span>Total committed</span>
+                <strong>{formatUsd(state.ledger.totalCommittedUsd)}</strong>
+                <small><i className="text-coalition">C {formatUsd(state.ledger.coalitionCommittedUsd)}</i><i className="text-regime">R {formatUsd(state.ledger.regimeCommittedUsd)}</i></small>
+              </div>
+              <div className="war-primary-metrics">
+                <MetricChip label="Status quo" value={formatUsd(state.ledger.costOfStatusQuo)} tone="text-primary" />
+                <MetricChip label="Machine" value={<>{state.ledger.industrialEra.replace('-', ' ')} <i>×{formatCompact(state.ledger.industrialScale)}</i></>} tone={state.ledger.industrialEra === 'black-hole' ? 'text-danger' : 'text-primary'} />
+                <MetricChip label="Metal" value={`${formatCompact(state.ledger.materialCommittedTons)} t`} />
+                <MetricChip label="Intercept" value={`${interceptionPct}%`} tone={interceptionPct > 80 ? 'text-success' : interceptionPct > 50 ? 'text-warning' : 'text-danger'} />
+                <MetricChip label="Bases M/C/F" value={`${militaryBases.length}/${aliveBases.filter(b => b.type === 'civilian').length}/${aliveBases.filter(b => b.type === 'fake').length}`} />
+                <MetricChip label="Payload / cover" value={<><span className="text-regime">{regimeIndustrial.dronePayload}×</span> / <span className="text-coalition">{coalitionIndustrial.interceptorCoverage}×</span></>} />
+              </div>
+              <div className="war-derivatives">
+                <MetricChip label="Burn derivative / tick" value={formatUsd(state.ledger.burnRateUsdPerTick)} tone="text-warning" />
+                <MetricChip label="Strategic movement / tick" value={state.ledger.strategicMovementRate.toExponential(1)} tone="text-muted-foreground" />
+              </div>
             </div>
             <div className="absurd-log-line">
               <span className="absurd-log-label">WAR BULLETIN</span>
@@ -962,29 +975,31 @@ export default function GameDashboard() {
             <Panel title="STOCKPILE" side="regime">
               <StockDisplay label="Drones" stock={state.regime.droneStock.stock} producing={state.regime.droneStock.producing}
                 progress={state.regime.droneStock.productionProgress} time={state.regime.droneStock.productionTime} side="regime" />
+              <div className="stock-command-labels"><span>Buy / produce</span><span>Launch</span></div>
               <div className="stock-command-row stock-command-row-dense">
                 <MicroBtn wide side="regime" onClick={() => handleBuyDrones(1)} disabled={!canPlayRegime || state.regime.money < effectiveDroneCost} title={`Buy one drone instantly for ◆${effectiveDroneCost}`}>↓1 <span>◆{formatCompact(effectiveDroneCost)}</span></MicroBtn>
                 <MicroBtn side="regime" onClick={() => handleBuyDrones(5)} disabled={!canPlayRegime || state.regime.money < effectiveDroneCost * 5} title={`Buy five drones for ◆${effectiveDroneCost * 5}`}>×5</MicroBtn>
                 <MicroBtn side="regime" onClick={() => handleBuyDrones(20)} disabled={!canPlayRegime || state.regime.money < effectiveDroneCost * 20} title={`Buy twenty drones for ◆${effectiveDroneCost * 20}`}>×20</MicroBtn>
                 <MicroBtn side="regime" active={state.regime.droneStock.autoBuy} onClick={() => canPlayRegime && toggleAutoBuy('regime', 'drone')} title="Automatic drone purchases">A↓</MicroBtn>
-                <MicroBtn side="regime" onClick={() => handleLaunchDrones(1)} disabled={!canPlayRegime || state.regime.droneStock.stock < 1} title="Launch one drone group">🛩1</MicroBtn>
-                <MicroBtn side="regime" onClick={() => handleLaunchDrones(5)} disabled={!canPlayRegime || state.regime.droneStock.stock < 5} title="Launch five drone groups">×5</MicroBtn>
-                <MicroBtn side="regime" onClick={() => handleLaunchDrones(20)} disabled={!canPlayRegime || state.regime.droneStock.stock < 20} title="Launch twenty drone groups">×20</MicroBtn>
-                <MicroBtn side="regime" active={state.regime.droneStock.autoLaunch} onClick={() => canPlayRegime && toggleAutoLaunch('regime', 'drone')} title="Automatic drone launches">A↑</MicroBtn>
+                <MicroBtn kind="launch" className="stock-command-launch-start" side="regime" onClick={() => handleLaunchDrones(1)} disabled={!canPlayRegime || state.regime.droneStock.stock < 1} title="Launch one drone group">🛩1</MicroBtn>
+                <MicroBtn kind="launch" side="regime" onClick={() => handleLaunchDrones(5)} disabled={!canPlayRegime || state.regime.droneStock.stock < 5} title="Launch five drone groups">×5</MicroBtn>
+                <MicroBtn kind="launch" side="regime" onClick={() => handleLaunchDrones(20)} disabled={!canPlayRegime || state.regime.droneStock.stock < 20} title="Launch twenty drone groups">×20</MicroBtn>
+                <MicroBtn kind="launch" side="regime" active={state.regime.droneStock.autoLaunch} onClick={() => canPlayRegime && toggleAutoLaunch('regime', 'drone')} title="Automatic drone launches">A↑</MicroBtn>
               </div>
 
               <div className="border-t border-border mt-2 pt-2" />
               <StockDisplay label="Missiles" stock={state.regime.missileStock.stock} producing={state.regime.missileStock.producing}
                 progress={state.regime.missileStock.productionProgress} time={state.regime.missileStock.productionTime} side="regime" />
+              <div className="stock-command-labels"><span>Buy / produce</span><span>Launch</span></div>
               <div className="stock-command-row stock-command-row-dense">
                 <MicroBtn wide side="regime" onClick={() => handleBuyMissiles(1)} disabled={!canPlayRegime || state.regime.money < effectiveMissileCost} title={`Buy one missile instantly for ◆${effectiveMissileCost}`}>↓1 <span>◆{formatCompact(effectiveMissileCost)}</span></MicroBtn>
                 <MicroBtn side="regime" onClick={() => handleBuyMissiles(3)} disabled={!canPlayRegime || state.regime.money < effectiveMissileCost * 3} title={`Buy three missiles for ◆${effectiveMissileCost * 3}`}>×3</MicroBtn>
                 <MicroBtn side="regime" onClick={() => handleBuyMissiles(10)} disabled={!canPlayRegime || state.regime.money < effectiveMissileCost * 10} title={`Buy ten missiles for ◆${effectiveMissileCost * 10}`}>×10</MicroBtn>
                 <MicroBtn side="regime" active={state.regime.missileStock.autoBuy} onClick={() => canPlayRegime && toggleAutoBuy('regime', 'missile')} title="Automatic missile purchases">A↓</MicroBtn>
-                <MicroBtn side="regime" onClick={() => handleLaunchMissiles(1)} disabled={!canPlayRegime || state.regime.missileStock.stock < 1} title="Launch one missile group">🚀1</MicroBtn>
-                <MicroBtn side="regime" onClick={() => handleLaunchMissiles(2)} disabled={!canPlayRegime || state.regime.missileStock.stock < 2} title="Launch two missile groups">×2</MicroBtn>
-                <MicroBtn side="regime" onClick={() => handleLaunchMissiles(10)} disabled={!canPlayRegime || state.regime.missileStock.stock < 10} title="Launch ten missile groups">×10</MicroBtn>
-                <MicroBtn side="regime" active={state.regime.missileStock.autoLaunch} onClick={() => canPlayRegime && toggleAutoLaunch('regime', 'missile')} title="Automatic missile launches">A↑</MicroBtn>
+                <MicroBtn kind="launch" className="stock-command-launch-start" side="regime" onClick={() => handleLaunchMissiles(1)} disabled={!canPlayRegime || state.regime.missileStock.stock < 1} title="Launch one missile group">🚀1</MicroBtn>
+                <MicroBtn kind="launch" side="regime" onClick={() => handleLaunchMissiles(2)} disabled={!canPlayRegime || state.regime.missileStock.stock < 2} title="Launch two missile groups">×2</MicroBtn>
+                <MicroBtn kind="launch" side="regime" onClick={() => handleLaunchMissiles(10)} disabled={!canPlayRegime || state.regime.missileStock.stock < 10} title="Launch ten missile groups">×10</MicroBtn>
+                <MicroBtn kind="launch" side="regime" active={state.regime.missileStock.autoLaunch} onClick={() => canPlayRegime && toggleAutoLaunch('regime', 'missile')} title="Automatic missile launches">A↑</MicroBtn>
               </div>
             </Panel>
 
