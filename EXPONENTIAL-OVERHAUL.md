@@ -107,17 +107,15 @@ last durable strategic change, and the current industrial scale.
 - Status-quo cost and stalemate duration
 - Log-scale simulation reports
 
-### 3. Readable war-room UI — first pass complete
+### 3. Readable war-room UI — complete
 
-- Strategic strip: objective, balance, burn, phase
-- Battlefield as the dominant visual mass
-- Contextual command panels for the controlled side
-- Compact opponent threat card
-- Transient feedback instead of permanent visual noise
-
-The first pass introduces the strategic contradiction strip and compact
-high-level upgrade displays. A broader battlefield and command-panel cleanup
-remains part of the visual refinement pass.
+- Unified situation, status-quo accounting, absurd bulletin, and combat log
+- Battlefield preserved as the dominant visual mass
+- One-line segmented stockpile controls
+- Economic, intelligence, construction, and special actions in compact grids
+- State-driven faction borders: Coalition current and Regime ember grains
+- Degraded and defeat states visible through unstable or collapsing outlines
+- Complex doctrine and upgrade cards intentionally preserved
 
 ### 4. Guided tutorial campaign
 

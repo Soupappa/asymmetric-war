@@ -154,7 +154,7 @@ const StockDisplay: React.FC<{ label: string; stock: number; producing: boolean;
 };
 
 const Panel: React.FC<{ title: string; side?: 'coalition' | 'regime'; children: React.ReactNode; className?: string }> = ({ title, side, children, className }) => (
-  <div className={`border rounded bg-card p-3 panel-glow ${side === 'coalition' ? 'border-coalition/20' : side === 'regime' ? 'border-regime/20' : 'border-border'} ${className ?? ''}`}>
+  <div className={`border rounded bg-card p-3 panel-glow ${side ? `faction-panel faction-panel-${side}` : ''} ${side === 'coalition' ? 'border-coalition/20' : side === 'regime' ? 'border-regime/20' : 'border-border'} ${className ?? ''}`}>
     <h3 className={`text-xs mb-3 ${side === 'coalition' ? 'text-coalition' : side === 'regime' ? 'text-regime' : 'text-primary'}`}>{title}</h3>
     {children}
   </div>
@@ -185,21 +185,38 @@ const CombatFeed: React.FC<{ logs: GameState['combatLog'] }> = ({ logs }) => (
   </div>
 );
 
-const ActionBtn: React.FC<{ onClick: () => void; disabled?: boolean; side: 'coalition' | 'regime'; children: React.ReactNode; className?: string }> = 
-  ({ onClick, disabled, side, children, className }) => (
-  <button onClick={onClick} disabled={disabled}
+const ActionBtn: React.FC<{ onClick: () => void; disabled?: boolean; side: 'coalition' | 'regime'; children: React.ReactNode; className?: string; title?: string }> =
+  ({ onClick, disabled, side, children, className, title }) => (
+  <button onClick={onClick} disabled={disabled} title={title}
     className={`${side === 'coalition' ? 'upgrade-btn-coalition' : 'upgrade-btn-regime'} text-center text-[10px] ${className ?? ''}`}>
     {children}
   </button>
 );
 
-const ToggleBtn: React.FC<{ active: boolean; onClick: () => void; label: string; side: 'coalition' | 'regime' }> = ({ active, onClick, label, side }) => (
-  <button onClick={onClick}
-    className={`px-2 py-0.5 text-[9px] rounded-sm border transition-colors ${
-      active ? '' : 'border-border text-muted-foreground'
-    }`} style={active ? { borderColor: `hsl(var(--${side === 'coalition' ? 'coalition-primary' : 'regime-primary'}))`, background: `hsl(var(--${side === 'coalition' ? 'coalition-primary' : 'regime-primary'}) / 0.2)`, color: `hsl(var(--${side === 'coalition' ? 'coalition-primary' : 'regime-primary'}))` } : {}}>
-    {label}
+const MicroBtn: React.FC<{
+  onClick: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  side: 'coalition' | 'regime';
+  children: React.ReactNode;
+  title: string;
+  wide?: boolean;
+}> = ({ onClick, disabled, active, side, children, title, wide }) => (
+  <button
+    onClick={onClick}
+    disabled={disabled}
+    title={title}
+    className={`stock-command ${wide ? 'stock-command-wide' : ''} ${active ? 'is-active' : ''} ${side === 'coalition' ? 'stock-command-coalition' : 'stock-command-regime'}`}
+  >
+    {children}
   </button>
+);
+
+const MetricChip: React.FC<{ label: string; value: React.ReactNode; tone?: string }> = ({ label, value, tone }) => (
+  <div className="war-metric">
+    <span>{label}</span>
+    <strong className={tone ?? ''}>{value}</strong>
+  </div>
 );
 
 export default function GameDashboard() {
@@ -548,6 +565,9 @@ export default function GameDashboard() {
 
   const fighterReloadBonus = 1 - (state.upgrades.c_fighter_reload?.level ?? 0) * sp.fighterReloadTimeReductionPerLevel;
   const effectiveFighterTime = Math.max(sp.minFighterProductionTicks, state.coalition.fighterStock.productionTime * fighterReloadBonus);
+  const coalitionEnergy = Math.max(0.05, Math.min(1, (state.coalition.economy + state.coalition.publicSupport) / 200));
+  const regimeEnergy = Math.max(0.05, Math.min(1, state.regime.fervor / 100));
+  const regimeDensity = Math.max(0.08, Math.min(1, state.regime.dispersion / 100));
 
   if (!gameStarted && !showIntro) {
     return (
@@ -697,49 +717,6 @@ export default function GameDashboard() {
         </div>
       </header>
 
-      <section className="grid grid-cols-[1.15fr_1.7fr_1fr_1fr] border-b border-border bg-card/70 min-h-[62px]">
-        <div className="px-4 py-2 border-r border-border flex flex-col justify-center">
-          <span className="stat-label">Industrial state</span>
-          <div className="flex items-baseline gap-2">
-            <span className={`font-display text-sm uppercase tracking-widest ${
-              state.ledger.industrialEra === 'black-hole' ? 'text-danger animate-pulse'
-                : state.ledger.industrialEra === 'runaway' ? 'text-warning'
-                : state.ledger.industrialEra === 'industrial' ? 'text-primary'
-                : 'text-muted-foreground'
-            }`}>{state.ledger.industrialEra.replace('-', ' ')}</span>
-            <span className="text-[9px] text-muted-foreground">×{formatCompact(state.ledger.industrialScale)}</span>
-          </div>
-        </div>
-        <div className="px-5 py-2 border-r border-border flex items-center justify-between gap-5 bg-black/20">
-          <div>
-            <span className="stat-label">Cost of the status quo</span>
-            <div className="font-display text-lg text-primary tracking-wide">{formatUsd(state.ledger.costOfStatusQuo)}</div>
-          </div>
-          <div className="text-right">
-            <span className="stat-label">Strategic movement</span>
-            <div className="font-mono text-xs text-muted-foreground">{state.ledger.strategicMovementRate.toExponential(2)}/t</div>
-          </div>
-        </div>
-        <div className="px-4 py-2 border-r border-border flex flex-col justify-center">
-          <span className="stat-label">Resource burn</span>
-          <span className="font-display text-sm text-warning">{formatUsd(state.ledger.burnRateUsdPerTick)}/t</span>
-        </div>
-        <div className="px-4 py-2 flex items-center justify-between gap-4">
-          <div>
-            <span className="stat-label">Metal committed</span>
-            <div className="font-mono text-xs">{formatCompact(state.ledger.materialCommittedTons)} t</div>
-          </div>
-          <div className="text-right">
-            <span className="stat-label">Payload / coverage</span>
-            <div className="font-mono text-[10px]">
-              <span className="text-regime">{regimeIndustrial.dronePayload}×</span>
-              <span className="text-muted-foreground"> / </span>
-              <span className="text-coalition">{coalitionIndustrial.interceptorCoverage}×</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Tutorial Overlay */}
       {showTutorial && <TutorialOverlay onComplete={handleTutorialComplete} />}
 
@@ -757,9 +734,13 @@ export default function GameDashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-[280px_1fr_280px] gap-2 p-2" style={{ height: 'calc(100vh - 110px)' }}>
+      <div className="grid grid-cols-[280px_1fr_280px] gap-2 p-2" style={{ height: 'calc(100vh - 49px)' }}>
         {/* COALITION SIDE */}
-        <div className="overflow-y-auto pr-1 text-[11px]" data-tutorial="tutorial-coalition-side">
+        <div
+          className={`faction-column faction-column-coalition overflow-y-auto pr-1 text-[11px] ${state.gameOver && state.winner === 'regime' ? 'is-defeated' : ''}`}
+          style={{ '--faction-energy': coalitionEnergy, '--faction-disruption': 1 - coalitionEnergy } as React.CSSProperties}
+          data-tutorial="tutorial-coalition-side"
+        >
           <div className="sticky top-0 z-10 space-y-2 pb-2">
             <Panel title="HAND FREE" side="coalition">
               <div className="text-center mb-2">
@@ -800,101 +781,69 @@ export default function GameDashboard() {
             <Panel title="STOCKPILE" side="coalition">
               <StockDisplay label="Strikes" stock={state.coalition.strikeStock.stock} producing={state.coalition.strikeStock.producing}
                 progress={state.coalition.strikeStock.productionProgress} time={effectiveStrikeTime} side="coalition" />
-              <div className="flex gap-1 mt-1">
-                <ActionBtn onClick={() => handleAction(buyStrike)} disabled={!canPlayCoalition} side="coalition" className="flex-1">{`Order ×${coalitionIndustrial.strikeBatch} +$${(auto.strikeOrderDebt * coalitionIndustrial.strikeBatch).toLocaleString()} debt`}</ActionBtn>
-                <ToggleBtn active={state.coalition.strikeStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'strike')} label="Auto" side="coalition" />
-              </div>
-              <div className="flex gap-1 mt-1">
-                <ActionBtn onClick={() => handleStrike(1)} disabled={!canPlayCoalition || state.coalition.strikeStock.stock < 1} side="coalition" className="flex-1">⚡ Fire ×1</ActionBtn>
-                <ActionBtn onClick={() => handleStrike(5)} disabled={!canPlayCoalition || state.coalition.strikeStock.stock < 5} side="coalition" className="flex-1">×5</ActionBtn>
-                <ToggleBtn active={state.coalition.strikeStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'strike')} label="Auto" side="coalition" />
+              <div className="stock-command-row">
+                <MicroBtn wide side="coalition" onClick={() => handleAction(buyStrike)} disabled={!canPlayCoalition} title={`Order ${coalitionIndustrial.strikeBatch} strikes; adds $${(auto.strikeOrderDebt * coalitionIndustrial.strikeBatch).toLocaleString()} debt`}>
+                  ↓{coalitionIndustrial.strikeBatch} <span>+$ {formatCompact(auto.strikeOrderDebt * coalitionIndustrial.strikeBatch)}</span>
+                </MicroBtn>
+                <MicroBtn side="coalition" active={state.coalition.strikeStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'strike')} title="Automatic strike orders">A↓</MicroBtn>
+                <MicroBtn side="coalition" onClick={() => handleStrike(1)} disabled={!canPlayCoalition || state.coalition.strikeStock.stock < 1} title="Fire one strike">⚡1</MicroBtn>
+                <MicroBtn side="coalition" onClick={() => handleStrike(5)} disabled={!canPlayCoalition || state.coalition.strikeStock.stock < 5} title="Fire five strikes">×5</MicroBtn>
+                <MicroBtn side="coalition" active={state.coalition.strikeStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'strike')} title="Automatic strike launch">A↑</MicroBtn>
               </div>
 
               <div className="border-t border-border mt-2 pt-2" />
               <StockDisplay label="Fighters" stock={state.coalition.fighterStock.stock} producing={state.coalition.fighterStock.producing}
                 progress={state.coalition.fighterStock.productionProgress} time={effectiveFighterTime} side="coalition" />
-              <div className="flex gap-1 mt-1">
-                <ActionBtn onClick={() => handleAction(buyFighter)} disabled={!canPlayCoalition} side="coalition" className="flex-1">{`Order ×${coalitionIndustrial.fighterBatch} +$${(auto.fighterOrderDebt * coalitionIndustrial.fighterBatch).toLocaleString()} debt`}</ActionBtn>
-                <ToggleBtn active={state.coalition.fighterStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'fighter')} label="Auto" side="coalition" />
-              </div>
-              <div className="flex gap-1 mt-1">
-                <ActionBtn onClick={() => handleFighters(2)} disabled={!canPlayCoalition || state.coalition.fighterStock.stock < 2} side="coalition" className="flex-1">🚁 Patrol ×2</ActionBtn>
-                <ActionBtn onClick={() => handleFighters(5)} disabled={!canPlayCoalition || state.coalition.fighterStock.stock < 5} side="coalition" className="flex-1">×5</ActionBtn>
-                <ToggleBtn active={state.coalition.fighterStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'fighter')} label="Auto" side="coalition" />
+              <div className="stock-command-row">
+                <MicroBtn wide side="coalition" onClick={() => handleAction(buyFighter)} disabled={!canPlayCoalition} title={`Order ${coalitionIndustrial.fighterBatch} fighters; adds $${(auto.fighterOrderDebt * coalitionIndustrial.fighterBatch).toLocaleString()} debt`}>
+                  ↓{coalitionIndustrial.fighterBatch} <span>+$ {formatCompact(auto.fighterOrderDebt * coalitionIndustrial.fighterBatch)}</span>
+                </MicroBtn>
+                <MicroBtn side="coalition" active={state.coalition.fighterStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'fighter')} title="Automatic fighter orders">A↓</MicroBtn>
+                <MicroBtn side="coalition" onClick={() => handleFighters(2)} disabled={!canPlayCoalition || state.coalition.fighterStock.stock < 2} title="Send two fighters on patrol">🚁2</MicroBtn>
+                <MicroBtn side="coalition" onClick={() => handleFighters(5)} disabled={!canPlayCoalition || state.coalition.fighterStock.stock < 5} title="Send five fighters on patrol">×5</MicroBtn>
+                <MicroBtn side="coalition" active={state.coalition.fighterStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'fighter')} title="Automatic fighter patrols">A↑</MicroBtn>
               </div>
 
               {state.coalition.flyingFighters.length > 0 && (
-                <div className="mt-2 text-[10px] space-y-1 border-t border-border/30 pt-2 font-pixel">
-                  <div className="flex justify-between">
-                    <span className="text-coalition">ACTIVE PATROL:</span>
-                    <span>{state.coalition.flyingFighters.filter(f => f.state === 'patrol').length}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-warning">RETURNING:</span>
-                    <span>{state.coalition.flyingFighters.filter(f => f.state === 'returning').length}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">RELOADING:</span>
-                    <span>{state.coalition.flyingFighters.filter(f => f.state === 'reloading').length}</span>
-                  </div>
+                <div className="mt-2 flex justify-between border-t border-border/30 pt-2 font-mono text-[8px] uppercase tracking-wider">
+                  <span className="text-coalition">Patrol {state.coalition.flyingFighters.filter(f => f.state === 'patrol').length}</span>
+                  <span className="text-warning">Return {state.coalition.flyingFighters.filter(f => f.state === 'returning').length}</span>
+                  <span className="text-muted-foreground">Reload {state.coalition.flyingFighters.filter(f => f.state === 'reloading').length}</span>
                 </div>
               )}
             </Panel>
 
-            <Panel title="ECONOMIC & INTEL" side="coalition">
-              <div className="space-y-1">
-              <ActionBtn onClick={() => handleAction(issueBonds)} disabled={!canPlayCoalition} side="coalition" className="w-full">
-                {`📜 Treasury Bonds — +$${bonds.debtAmount.toLocaleString()} debt, +${bonds.incomePerTick} income/t, +${bonds.economyBoost} economy`}
-              </ActionBtn>
-              <ActionBtn onClick={() => handleAction(publicTax)} disabled={!canPlayCoalition} side="coalition" className="w-full">
-                <span>
-                  {`💰 Public Tax — −$${tax.debtReduction.toLocaleString()} debt, `}
-                  <span className="text-danger">−{tax.publicSupportLoss} support</span>
-                  {`, +eco deriv (perm ×${state.coalition.publicTaxLevel})`}
-                </span>
-              </ActionBtn>
-              <ActionBtn onClick={handleScan} disabled={!canPlayCoalition || !state.coalition.scanAvailable || state.coalition.scanActive || state.regime.radarLockdownActive} side="coalition" className="w-full">
-                {state.coalition.scanActive ? `🔍 SCANNING... ${state.coalition.scanTimer}t` 
-                  : state.regime.radarLockdownActive ? '🔍 JAMMED'
-                  : `🔍 Scan — +$${scanCost} debt`}
-              </ActionBtn>
-              {state.coalition.scanConsecutiveCount > 0 && !state.coalition.scanActive && (
-                <div className="text-[9px] text-muted-foreground">Chain ×{state.coalition.scanConsecutiveCount} — cost escalating</div>
-              )}
-              {state.coalition.fearBusinessAvailable && (
-                <ActionBtn onClick={() => handleAction(activateFearBusiness)} disabled={!canPlayCoalition} side="coalition" className="w-full">
-                  {`💀 FEAR BUSINESS — sell stocks ×${fear.salePriceMultiplier}, +${fear.economyBoost} eco, ×${fear.fearMultiplier} scan bonus ${fear.activeTicks}t`}
-                </ActionBtn>
-              )}
-                {state.coalition.fearBusinessActive && (
-                  <div className="text-[9px] text-warning">⚡ Fear Business active — {state.coalition.fearBusinessTimer}t</div>
-                )}
-              </div>
-            </Panel>
-
-            <Panel title="COALITION COMMAND" side="coalition" className="relative">
+            <Panel title="COALITION OPERATIONS" side="coalition" className="relative">
               {(state.role === 'regime' || state.role === 'observer' || state.role === 'both') && <AIPanelBadge side="coalition" />}
-              {/* AI Researching Banner */}
               {(state.role === 'regime' || state.role === 'observer' || state.role === 'both') && upgrades.find(u => u.side === 'coalition' && state.upgrades[u.id]?.researching) && (
-                <div className="text-[10px] text-coalition font-mono animate-pulse mb-2 border border-coalition/30 bg-coalition/10 px-2 py-1 rounded">
+                <div className="text-[9px] text-coalition font-mono animate-pulse mb-2 pr-16 truncate">
                   🔬 AI RESEARCHING: {upgrades.find(u => u.side === 'coalition' && state.upgrades[u.id]?.researching)?.name}
                 </div>
               )}
-              <div className="grid grid-cols-3 gap-2 mb-2">
-                <Stat label="Patriots" value={state.coalition.patriots} small />
-                <Stat label="Miniguns" value={state.coalition.miniguns} small />
-                <Stat label="Radar" value={state.coalition.radarSpots} small />
-              </div>
-              <div className="space-y-1">
-                <ActionBtn onClick={() => handleAction(buyPatriot)} disabled={!canPlayCoalition} side="coalition" className="w-full">
-                  🛡 Patriot +${state.coalition.patriotCost.toLocaleString()} debt
+              <div className="command-grid">
+                <ActionBtn onClick={() => handleAction(issueBonds)} disabled={!canPlayCoalition} side="coalition" className="command-tile" title={`Treasury bonds: +$${bonds.debtAmount.toLocaleString()} debt, +${bonds.incomePerTick} income/t, +${bonds.economyBoost} economy`}>
+                  <span className="command-icon">📜</span><span>Bonds</span><small>+$ {formatCompact(bonds.debtAmount)}</small>
                 </ActionBtn>
-                <ActionBtn onClick={() => handleAction(buyMinigun)} disabled={!canPlayCoalition} side="coalition" className="w-full">
-                  🔫 Minigun +${state.coalition.minigunCost} debt
+                <ActionBtn onClick={() => handleAction(publicTax)} disabled={!canPlayCoalition} side="coalition" className="command-tile" title={`Public tax: -$${tax.debtReduction.toLocaleString()} debt, -${tax.publicSupportLoss} support; permanent economic derivative`}>
+                  <span className="command-icon">💰</span><span>Tax</span><small>−$ {formatCompact(tax.debtReduction)} · −{tax.publicSupportLoss}♥</small>
                 </ActionBtn>
-                <ActionBtn onClick={() => handleAction(buildRadar)} disabled={!canPlayCoalition} side="coalition" className="w-full">
-                  📡 Radar +${state.coalition.radarSpotCost.toLocaleString()} debt — extends fog
+                <ActionBtn onClick={handleScan} disabled={!canPlayCoalition || !state.coalition.scanAvailable || state.coalition.scanActive || state.regime.radarLockdownActive} side="coalition" className="command-tile" title="Reveal hidden bases; consecutive scans become more expensive">
+                  <span className="command-icon">🔍</span><span>{state.regime.radarLockdownActive ? 'Jammed' : state.coalition.scanActive ? `${state.coalition.scanTimer}t` : 'Scan'}</span><small>+$ {formatCompact(scanCost)} {state.coalition.scanConsecutiveCount > 0 ? `· ×${state.coalition.scanConsecutiveCount}` : ''}</small>
                 </ActionBtn>
+                <ActionBtn onClick={() => handleAction(buyPatriot)} disabled={!canPlayCoalition} side="coalition" className="command-tile" title="Buy a Patriot battery and its interceptors">
+                  <span className="command-icon">🛡</span><span>Patriot <b>{state.coalition.patriots}</b></span><small>+$ {formatCompact(state.coalition.patriotCost)}</small>
+                </ActionBtn>
+                <ActionBtn onClick={() => handleAction(buyMinigun)} disabled={!canPlayCoalition} side="coalition" className="command-tile" title="Buy a close-range Minigun defense">
+                  <span className="command-icon">🔫</span><span>Minigun <b>{state.coalition.miniguns}</b></span><small>+$ {formatCompact(state.coalition.minigunCost)}</small>
+                </ActionBtn>
+                <ActionBtn onClick={() => handleAction(buildRadar)} disabled={!canPlayCoalition} side="coalition" className="command-tile" title="Build a radar and extend the visible battlefield">
+                  <span className="command-icon">📡</span><span>Radar <b>{state.coalition.radarSpots}</b></span><small>+$ {formatCompact(state.coalition.radarSpotCost)}</small>
+                </ActionBtn>
+                {state.coalition.fearBusinessAvailable && (
+                  <ActionBtn onClick={() => handleAction(activateFearBusiness)} disabled={!canPlayCoalition} side="coalition" className="command-tile command-tile-wide" title={`Fear Business: sell stocks x${fear.salePriceMultiplier}, +${fear.economyBoost} economy and x${fear.fearMultiplier} scan bonus for ${fear.activeTicks} ticks`}>
+                    <span className="command-icon">💀</span><span>Fear Business</span><small>{state.coalition.fearBusinessActive ? `${state.coalition.fearBusinessTimer}t` : `×${fear.fearMultiplier} intel`}</small>
+                  </ActionBtn>
+                )}
               </div>
             </Panel>
 
@@ -937,7 +886,7 @@ export default function GameDashboard() {
 
         {/* CENTER */}
         <div className="flex flex-col gap-2 min-h-0">
-          <Panel title="BATTLEFIELD" className="flex-1 min-h-0">
+          <Panel title="BATTLEFIELD" className="flex-1 min-h-0 relative overflow-hidden">
             <div className="h-full" data-tutorial="tutorial-battlefield" style={{ minHeight: 300 }}>
               <Battlefield 
             ref={battlefieldRef} 
@@ -947,58 +896,39 @@ export default function GameDashboard() {
           />
             </div>
           </Panel>
-          <div className="grid grid-cols-2 gap-2">
-            <Panel title="SITUATION">
-              <div className="space-y-1.5 text-[10px]">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Phase</span>
-                  <span className={`uppercase font-display tracking-wider ${
-                    state.phase === 'early' ? 'text-success' : state.phase === 'mid' ? 'text-warning' : state.phase === 'nuclear' ? 'text-danger animate-pulse' : 'text-danger'
-                  }`}>{state.phase}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Interception Rate</span>
-                  <span className={interceptionPct > 80 ? 'text-success' : interceptionPct > 50 ? 'text-warning' : 'text-danger'}>{interceptionPct}%</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Bases (mil/civ/fake)</span>
-                  <span>{militaryBases.length}/{aliveBases.filter(b => b.type === 'civilian').length}/{aliveBases.filter(b => b.type === 'fake').length}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Hand Free</span>
-                  <span className={state.coalition.handFree < 20 ? 'text-danger' : 'text-success'}>{Math.round(state.coalition.handFree)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Resilience</span>
-                  <span className={state.regime.resilience > 80 ? 'text-danger' : ''}>{Math.round(state.regime.resilience)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Fog of War</span>
-                  <span>{Math.round(state.coalition.fogOfWarLimit * 100)}% visible</span>
-                </div>
-                {state.regime.radarLockdownActive && (
-                  <div className="text-danger animate-pulse">📡 RADAR JAMMED — {state.regime.radarLockdownTimer}t</div>
-                )}
-              </div>
-            </Panel>
-            <Panel title="COMBAT LOG" className="flex flex-col overflow-hidden h-[140px] shrink-0">
-              {/* Satirical Pixel Announcements */}
-              <div className="flex flex-col gap-2 mb-2 pointer-events-none min-h-[40px] justify-end shrink-0">
-                {announcements.map(ann => (
-                  <div key={ann.id} className="pixel-popup text-primary border-primary/50">
-                    {ann.text}
-                  </div>
-                ))}
-              </div>
-              <div className="flex-1 overflow-y-auto">
-                <CombatFeed logs={state.combatLog} />
-              </div>
-            </Panel>
-          </div>
+          <Panel title="SITUATION // THE COST OF NOTHING" className="war-room shrink-0">
+            <div className="war-metrics-grid">
+              <MetricChip label="Machine" value={<>{state.ledger.industrialEra.replace('-', ' ')} <i>×{formatCompact(state.ledger.industrialScale)}</i></>} tone={state.ledger.industrialEra === 'black-hole' ? 'text-danger' : 'text-primary'} />
+              <MetricChip label="Status quo" value={formatUsd(state.ledger.costOfStatusQuo)} tone="text-primary" />
+              <MetricChip label="Burn / tick" value={formatUsd(state.ledger.burnRateUsdPerTick)} tone="text-warning" />
+              <MetricChip label="Movement" value={state.ledger.strategicMovementRate.toExponential(1)} tone="text-muted-foreground" />
+              <MetricChip label="Metal" value={`${formatCompact(state.ledger.materialCommittedTons)} t`} />
+              <MetricChip label="Payload / cover" value={<><span className="text-regime">{regimeIndustrial.dronePayload}×</span> / <span className="text-coalition">{coalitionIndustrial.interceptorCoverage}×</span></>} />
+              <MetricChip label="Intercept" value={`${interceptionPct}%`} tone={interceptionPct > 80 ? 'text-success' : interceptionPct > 50 ? 'text-warning' : 'text-danger'} />
+              <MetricChip label="Bases M/C/F" value={`${militaryBases.length}/${aliveBases.filter(b => b.type === 'civilian').length}/${aliveBases.filter(b => b.type === 'fake').length}`} />
+            </div>
+            <div className="absurd-log-line">
+              <span className="absurd-log-label">WAR BULLETIN</span>
+              <span className="absurd-log-copy">
+                {announcements[announcements.length - 1]?.text
+                  ?? (state.regime.radarLockdownActive
+                    ? `RADAR BLACKOUT: reality unavailable for ${state.regime.radarLockdownTimer} more ticks.`
+                    : `${formatUsd(state.ledger.totalCommittedUsd)} committed so far. Strategic progress remains statistically shy.`)}
+              </span>
+              <span className={`uppercase font-display ${state.phase === 'early' ? 'text-success' : state.phase === 'mid' ? 'text-warning' : 'text-danger'}`}>{state.phase}</span>
+            </div>
+            <div className="war-log-feed">
+              <CombatFeed logs={state.combatLog} />
+            </div>
+          </Panel>
         </div>
 
         {/* REGIME SIDE */}
-        <div className="overflow-y-auto pl-1 text-[11px]" data-tutorial="tutorial-regime-side">
+        <div
+          className={`faction-column faction-column-regime overflow-y-auto pl-1 text-[11px] ${state.gameOver && state.winner === 'coalition' ? 'is-defeated' : ''}`}
+          style={{ '--faction-energy': regimeEnergy, '--faction-density': regimeDensity } as React.CSSProperties}
+          data-tutorial="tutorial-regime-side"
+        >
           <div className="sticky top-0 z-10 space-y-2 pb-2">
             <Panel title="REGIME COMMAND" side="regime" className="relative">
               {(state.role === 'coalition' || state.role === 'observer' || state.role === 'both') && <AIPanelBadge side="regime" />}
@@ -1032,105 +962,77 @@ export default function GameDashboard() {
             <Panel title="STOCKPILE" side="regime">
               <StockDisplay label="Drones" stock={state.regime.droneStock.stock} producing={state.regime.droneStock.producing}
                 progress={state.regime.droneStock.productionProgress} time={state.regime.droneStock.productionTime} side="regime" />
-              <div className="flex gap-1 mt-1">
-                <ActionBtn onClick={() => handleBuyDrones(1)} disabled={!canPlayRegime || state.regime.money < effectiveDroneCost} side="regime" className="flex-1">
-                  Instant ×1 ◆{effectiveDroneCost}
-                </ActionBtn>
-                <ActionBtn onClick={() => handleBuyDrones(5)} disabled={!canPlayRegime || state.regime.money < effectiveDroneCost * 5} side="regime" className="flex-1">
-                  ×5
-                </ActionBtn>
-                <ActionBtn onClick={() => handleBuyDrones(20)} disabled={!canPlayRegime || state.regime.money < effectiveDroneCost * 20} side="regime" className="flex-1">×20</ActionBtn>
-                <ToggleBtn active={state.regime.droneStock.autoBuy} onClick={() => canPlayRegime && toggleAutoBuy('regime', 'drone')} label="Auto" side="regime" />
-              </div>
-              <div className="flex gap-1 mt-1">
-                <ActionBtn onClick={() => handleLaunchDrones(1)} disabled={!canPlayRegime || state.regime.droneStock.stock < 1} side="regime" className="flex-1">
-                  🛩 ×1
-                </ActionBtn>
-                <ActionBtn onClick={() => handleLaunchDrones(5)} disabled={!canPlayRegime || state.regime.droneStock.stock < 5} side="regime" className="flex-1">×5</ActionBtn>
-                <ActionBtn onClick={() => handleLaunchDrones(20)} disabled={!canPlayRegime || state.regime.droneStock.stock < 20} side="regime" className="flex-1">×20</ActionBtn>
-                <ToggleBtn active={state.regime.droneStock.autoLaunch} onClick={() => canPlayRegime && toggleAutoLaunch('regime', 'drone')} label="Auto" side="regime" />
+              <div className="stock-command-row stock-command-row-dense">
+                <MicroBtn wide side="regime" onClick={() => handleBuyDrones(1)} disabled={!canPlayRegime || state.regime.money < effectiveDroneCost} title={`Buy one drone instantly for ◆${effectiveDroneCost}`}>↓1 <span>◆{formatCompact(effectiveDroneCost)}</span></MicroBtn>
+                <MicroBtn side="regime" onClick={() => handleBuyDrones(5)} disabled={!canPlayRegime || state.regime.money < effectiveDroneCost * 5} title={`Buy five drones for ◆${effectiveDroneCost * 5}`}>×5</MicroBtn>
+                <MicroBtn side="regime" onClick={() => handleBuyDrones(20)} disabled={!canPlayRegime || state.regime.money < effectiveDroneCost * 20} title={`Buy twenty drones for ◆${effectiveDroneCost * 20}`}>×20</MicroBtn>
+                <MicroBtn side="regime" active={state.regime.droneStock.autoBuy} onClick={() => canPlayRegime && toggleAutoBuy('regime', 'drone')} title="Automatic drone purchases">A↓</MicroBtn>
+                <MicroBtn side="regime" onClick={() => handleLaunchDrones(1)} disabled={!canPlayRegime || state.regime.droneStock.stock < 1} title="Launch one drone group">🛩1</MicroBtn>
+                <MicroBtn side="regime" onClick={() => handleLaunchDrones(5)} disabled={!canPlayRegime || state.regime.droneStock.stock < 5} title="Launch five drone groups">×5</MicroBtn>
+                <MicroBtn side="regime" onClick={() => handleLaunchDrones(20)} disabled={!canPlayRegime || state.regime.droneStock.stock < 20} title="Launch twenty drone groups">×20</MicroBtn>
+                <MicroBtn side="regime" active={state.regime.droneStock.autoLaunch} onClick={() => canPlayRegime && toggleAutoLaunch('regime', 'drone')} title="Automatic drone launches">A↑</MicroBtn>
               </div>
 
               <div className="border-t border-border mt-2 pt-2" />
               <StockDisplay label="Missiles" stock={state.regime.missileStock.stock} producing={state.regime.missileStock.producing}
                 progress={state.regime.missileStock.productionProgress} time={state.regime.missileStock.productionTime} side="regime" />
-              <div className="flex gap-1 mt-1">
-                <ActionBtn onClick={() => handleBuyMissiles(1)} disabled={!canPlayRegime || state.regime.money < effectiveMissileCost} side="regime" className="flex-1">
-                  Instant ×1 ◆{effectiveMissileCost}
-                </ActionBtn>
-                <ActionBtn onClick={() => handleBuyMissiles(3)} disabled={!canPlayRegime || state.regime.money < effectiveMissileCost * 3} side="regime" className="flex-1">×3</ActionBtn>
-                <ActionBtn onClick={() => handleBuyMissiles(10)} disabled={!canPlayRegime || state.regime.money < effectiveMissileCost * 10} side="regime" className="flex-1">×10</ActionBtn>
-                <ToggleBtn active={state.regime.missileStock.autoBuy} onClick={() => canPlayRegime && toggleAutoBuy('regime', 'missile')} label="Auto" side="regime" />
-              </div>
-              <div className="flex gap-1 mt-1">
-                <ActionBtn onClick={() => handleLaunchMissiles(1)} disabled={!canPlayRegime || state.regime.missileStock.stock < 1} side="regime" className="flex-1">
-                  🚀 ×1
-                </ActionBtn>
-                <ActionBtn onClick={() => handleLaunchMissiles(2)} disabled={!canPlayRegime || state.regime.missileStock.stock < 2} side="regime" className="flex-1">×2</ActionBtn>
-                <ActionBtn onClick={() => handleLaunchMissiles(10)} disabled={!canPlayRegime || state.regime.missileStock.stock < 10} side="regime" className="flex-1">×10</ActionBtn>
-                <ToggleBtn active={state.regime.missileStock.autoLaunch} onClick={() => canPlayRegime && toggleAutoLaunch('regime', 'missile')} label="Auto" side="regime" />
+              <div className="stock-command-row stock-command-row-dense">
+                <MicroBtn wide side="regime" onClick={() => handleBuyMissiles(1)} disabled={!canPlayRegime || state.regime.money < effectiveMissileCost} title={`Buy one missile instantly for ◆${effectiveMissileCost}`}>↓1 <span>◆{formatCompact(effectiveMissileCost)}</span></MicroBtn>
+                <MicroBtn side="regime" onClick={() => handleBuyMissiles(3)} disabled={!canPlayRegime || state.regime.money < effectiveMissileCost * 3} title={`Buy three missiles for ◆${effectiveMissileCost * 3}`}>×3</MicroBtn>
+                <MicroBtn side="regime" onClick={() => handleBuyMissiles(10)} disabled={!canPlayRegime || state.regime.money < effectiveMissileCost * 10} title={`Buy ten missiles for ◆${effectiveMissileCost * 10}`}>×10</MicroBtn>
+                <MicroBtn side="regime" active={state.regime.missileStock.autoBuy} onClick={() => canPlayRegime && toggleAutoBuy('regime', 'missile')} title="Automatic missile purchases">A↓</MicroBtn>
+                <MicroBtn side="regime" onClick={() => handleLaunchMissiles(1)} disabled={!canPlayRegime || state.regime.missileStock.stock < 1} title="Launch one missile group">🚀1</MicroBtn>
+                <MicroBtn side="regime" onClick={() => handleLaunchMissiles(2)} disabled={!canPlayRegime || state.regime.missileStock.stock < 2} title="Launch two missile groups">×2</MicroBtn>
+                <MicroBtn side="regime" onClick={() => handleLaunchMissiles(10)} disabled={!canPlayRegime || state.regime.missileStock.stock < 10} title="Launch ten missile groups">×10</MicroBtn>
+                <MicroBtn side="regime" active={state.regime.missileStock.autoLaunch} onClick={() => canPlayRegime && toggleAutoLaunch('regime', 'missile')} title="Automatic missile launches">A↑</MicroBtn>
               </div>
             </Panel>
 
-            <Panel title="CONSTRUCTION" side="regime">
-              <div className="space-y-1">
-                <ActionBtn onClick={() => handleBuildBase('military')} disabled={!canPlayRegime || state.regime.money < state.regime.baseCost} side="regime" className="w-full">
-                  🏗 Military Base ◆{state.regime.baseCost}
+            <Panel title="REGIME OPERATIONS" side="regime">
+              <div className="command-grid">
+                <ActionBtn onClick={() => handleBuildBase('military')} disabled={!canPlayRegime || state.regime.money < state.regime.baseCost} side="regime" className="command-tile" title="Build a military base">
+                  <span className="command-icon">🏗</span><span>Military</span><small>◆{formatCompact(state.regime.baseCost)}</small>
                 </ActionBtn>
-                <ActionBtn onClick={() => handleBuildBase('civilian')} disabled={!canPlayRegime || state.regime.money < state.regime.baseCost * rb.civilianCostMultiplier} side="regime" className="w-full">
-                  🏘 Civilian Base ◆{Math.round(state.regime.baseCost * rb.civilianCostMultiplier)}
+                <ActionBtn onClick={() => handleBuildBase('civilian')} disabled={!canPlayRegime || state.regime.money < state.regime.baseCost * rb.civilianCostMultiplier} side="regime" className="command-tile" title="Build a civilian base that complicates targeting">
+                  <span className="command-icon">🏘</span><span>Civilian</span><small>◆{formatCompact(state.regime.baseCost * rb.civilianCostMultiplier)}</small>
                 </ActionBtn>
-                <ActionBtn onClick={() => handleBuildBase('fake')} disabled={!canPlayRegime || state.regime.money < state.regime.baseCost * rb.fakeCostMultiplier} side="regime" className="w-full">
-                  🎭 Fake Base ◆{Math.round(state.regime.baseCost * rb.fakeCostMultiplier)}
+                <ActionBtn onClick={() => handleBuildBase('fake')} disabled={!canPlayRegime || state.regime.money < state.regime.baseCost * rb.fakeCostMultiplier} side="regime" className="command-tile" title="Build a cheap decoy base">
+                  <span className="command-icon">🎭</span><span>Decoy</span><small>◆{formatCompact(state.regime.baseCost * rb.fakeCostMultiplier)}</small>
+                </ActionBtn>
+                {[1, 2, 3].map(lvl => {
+                  const eligibleCount = aliveBases.filter(b => b.burialLevel === lvl - 1).length;
+                  const tunnelDiscount = 1 - (state.upgrades.r_tunnel_network?.level ?? 0) * buryCfg.tunnelDiscountPerLevel;
+                  const buryCost = Math.round((buryCfg.baseCost + (lvl - 1) * buryCfg.costPerBurialLevel) * tunnelDiscount);
+                  return (
+                    <ActionBtn key={lvl} onClick={() => canPlayRegime && handleBuryByLevel(lvl)} disabled={!canPlayRegime || eligibleCount === 0 || state.regime.money < buryCost} side="regime" className="command-tile" title={`Bury ${eligibleCount} eligible bases to level ${lvl}; increases fervor and hides them from strikes`}>
+                      <span className="command-icon">⛏</span><span>Bury L{lvl}</span><small>◆{formatCompact(buryCost)} · {eligibleCount}</small>
+                    </ActionBtn>
+                  );
+                })}
+                <ActionBtn onClick={handleOilShipping} disabled={!canPlayRegime || state.regime.money < oilShipCost} side="regime" className="command-tile" title="Expand oil shipping income">
+                  <span className="command-icon">🛢</span><span>Oil L{state.regime.oilShippingLevel}</span><small>◆{formatCompact(oilShipCost)}</small>
+                </ActionBtn>
+                <ActionBtn onClick={handleKamikazeMine} disabled={!canPlayRegime || state.regime.money < state.regime.kamikazeMineCost} side="regime" className="command-tile" title="Deploy a kamikaze mine; costs money and fervor">
+                  <span className="command-icon">💣</span><span>Mine</span><small>◆{formatCompact(state.regime.kamikazeMineCost)} · −♥</small>
+                </ActionBtn>
+                <ActionBtn onClick={handleRadarLockdown} disabled={!canPlayRegime || !state.regime.radarLockdownAvailable} side="regime" className="command-tile" title={`Jam Coalition radar for ${rl.activeTicks} ticks; ${rl.cooldownTicks}-tick cycle`}>
+                  <span className="command-icon">📡</span><span>{state.regime.radarLockdownActive ? 'Jamming' : 'Blackout'}</span><small>{state.regime.radarLockdownActive ? `${state.regime.radarLockdownTimer}t` : state.regime.radarLockdownAvailable ? 'READY' : `${state.regime.radarLockdownCooldown}t`}</small>
                 </ActionBtn>
               </div>
-                {/* Build queue */}
-                {state.regime.baseBuildQueue.length > 0 && (
-                  <div className="mt-1 space-y-1">
-                    {state.regime.baseBuildQueue.map((bq, i) => (
-                      <div key={i} className="flex items-center gap-2 text-[9px]">
-                        <span>🔨 {bq.type}</span>
-                        <div className="flex-1 h-1.5 bg-secondary rounded overflow-hidden">
-                          <div className="h-full bg-regime transition-all" style={{ width: `${((bq.buildTime - bq.timer) / bq.buildTime) * 100}%` }} />
-                        </div>
-                        <span>{bq.timer}t</span>
+              {state.regime.baseBuildQueue.length > 0 && (
+                <div className="mt-2 space-y-1 border-t border-regime/20 pt-2">
+                  {state.regime.baseBuildQueue.slice(0, 3).map((bq, i) => (
+                    <div key={i} className="flex items-center gap-2 text-[8px] uppercase">
+                      <span className="w-14 truncate">🔨 {bq.type}</span>
+                      <div className="flex-1 h-1 bg-secondary rounded overflow-hidden">
+                        <div className="h-full bg-regime transition-all" style={{ width: `${((bq.buildTime - bq.timer) / bq.buildTime) * 100}%` }} />
                       </div>
-                    ))}
-                  </div>
-                )}
-                <div className="mt-2 border-t border-border pt-2">
-                  <div className="text-[9px] text-muted-foreground mb-1">BURY BASES (+fervor, hide from strikes)</div>
-                  <div className="space-y-1">
-                    {[1, 2, 3].map(lvl => {
-                      const eligibleCount = aliveBases.filter(b => b.burialLevel === lvl - 1).length;
-                      const tunnelDiscount = 1 - (state.upgrades.r_tunnel_network?.level ?? 0) * buryCfg.tunnelDiscountPerLevel;
-                      const buryCost = Math.round((buryCfg.baseCost + (lvl - 1) * buryCfg.costPerBurialLevel) * tunnelDiscount);
-                      return (
-                        <ActionBtn key={lvl} onClick={() => canPlayRegime && handleBuryByLevel(lvl)}
-                          disabled={!canPlayRegime || eligibleCount === 0 || state.regime.money < buryCost} side="regime" className="w-full">
-                          ⛏ Bury Lv{lvl} ◆{buryCost} <span className="text-muted-foreground">({eligibleCount} eligible)</span>
-                        </ActionBtn>
-                      );
-                    })}
-                  </div>
+                      <span>{bq.timer}t</span>
+                    </div>
+                  ))}
                 </div>
+              )}
             </Panel>
-
-            <Panel title="SPECIAL OPS" side="regime">
-                <div className="space-y-1">
-                  <ActionBtn onClick={handleOilShipping} disabled={!canPlayRegime || state.regime.money < oilShipCost} side="regime" className="w-full">
-                    🛢 Oil Shipping ◆{oilShipCost}
-                  </ActionBtn>
-                  <ActionBtn onClick={handleKamikazeMine} disabled={!canPlayRegime || state.regime.money < state.regime.kamikazeMineCost} side="regime" className="w-full">
-                    💣 Kamikaze Mine ◆{state.regime.kamikazeMineCost} <span className="text-warning">−fervor</span>
-                  </ActionBtn>
-                  <ActionBtn onClick={handleRadarLockdown} disabled={!canPlayRegime || !state.regime.radarLockdownAvailable} side="regime" className="w-full">
-                    {state.regime.radarLockdownActive ? `📡 JAMMING... ${state.regime.radarLockdownTimer}t`
-                      : state.regime.radarLockdownAvailable ? `📡 Radar Lockdown (${rl.activeTicks}t jam, ${rl.cooldownTicks}t cycle)` 
-                      : `📡 Cooldown ${state.regime.radarLockdownCooldown}t`}
-                  </ActionBtn>
-                </div>
-              </Panel>
 
             <Panel title="DOCTRINE" side="regime">
                 {/* Doctrine Tabs */}
