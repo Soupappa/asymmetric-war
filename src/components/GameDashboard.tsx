@@ -16,6 +16,7 @@ import Battlefield, { BattlefieldHandle } from './Battlefield';
 import { sounds } from '../lib/soundUtils';
 import { loadScenarios, getDefaultConfig, Scenario } from '../game/scenarios';
 import { IntroSequence } from './IntroSequence';
+import { OpeningSequence } from './OpeningSequence';
 import { TutorialOverlay } from './TutorialOverlay';
 import { getCoalitionIndustrialProfile, getNextMilestone, getRegimeIndustrialProfile } from '../game/industrial';
 import { TitleScreen } from './TitleScreen';
@@ -250,6 +251,7 @@ export default function GameDashboard() {
 
   // V14 - Retro Experience & Scenarios States
   const [gameStarted, setGameStarted] = useState(false);
+  const [showOpening, setShowOpening] = useState(true);
   const [showIntro, setShowIntro] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminInput, setAdminInput] = useState('');
@@ -571,6 +573,10 @@ export default function GameDashboard() {
   const coalitionEnergy = Math.max(0.05, Math.min(1, (state.coalition.economy + state.coalition.publicSupport) / 200));
   const regimeEnergy = Math.max(0.05, Math.min(1, state.regime.fervor / 100));
   const regimeDensity = Math.max(0.08, Math.min(1, state.regime.dispersion / 100));
+
+  if (showOpening) {
+    return <OpeningSequence onComplete={() => setShowOpening(false)} />;
+  }
 
   if (!gameStarted && !showIntro) {
     return (

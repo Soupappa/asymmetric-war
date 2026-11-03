@@ -10,6 +10,9 @@ interface TitleScreenProps {
 const PixelCrest: React.FC = () => (
   <div className="title-crest" aria-label="Blason de la Coalition et du Régime">
     <div className="title-crest-aura" />
+    <span className="title-crest-wing title-crest-wing-left"><i /><i /><i /><i /></span>
+    <span className="title-crest-wing title-crest-wing-right"><i /><i /><i /><i /></span>
+    <span className="title-crest-crown"><i /><i /><i /></span>
     <svg viewBox="0 0 256 276" role="img" aria-hidden="true" shapeRendering="crispEdges">
       <defs>
         <clipPath id="crest-shield">
@@ -59,6 +62,7 @@ const PixelCrest: React.FC = () => (
     <span className="title-crest-spark title-crest-spark-one" />
     <span className="title-crest-spark title-crest-spark-two" />
     <span className="title-crest-spark title-crest-spark-three" />
+    <span className="title-crest-ribbon">MUTUAL · ESCALATION</span>
   </div>
 );
 
@@ -68,9 +72,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ scenarios, onStartSkir
 
   return (
     <main className="title-screen">
+      <div className="title-terrain"><span /><i /><b /></div>
       <div className="title-grid" />
-      <div className="title-faction-field title-faction-field-coalition"><span>COALITION</span><i>CAPITAL · PRECISION · CONTROL</i></div>
-      <div className="title-faction-field title-faction-field-regime"><span>REGIME</span><i>FERVOR · DISPERSION · ATTRITION</i></div>
+      <figure className="title-doll title-doll-coalition">
+        <div><img src="/president.png" alt="The Commander" /></div>
+        <figcaption><span>COALITION</span><b>THE COMMANDER</b></figcaption>
+      </figure>
+      <figure className="title-doll title-doll-regime">
+        <div><img src="/ayatollah.png" alt="The Supreme" /></div>
+        <figcaption><span>REGIME</span><b>THE SUPREME</b></figcaption>
+      </figure>
       <section className="title-stage" aria-labelledby="game-title">
         <div className="title-kicker"><span>GRAND STRATEGY SIMULATION</span><b>V15</b></div>
         <PixelCrest />
