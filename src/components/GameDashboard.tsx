@@ -18,6 +18,7 @@ import { loadScenarios, getDefaultConfig, Scenario } from '../game/scenarios';
 import { IntroSequence } from './IntroSequence';
 import { TutorialOverlay } from './TutorialOverlay';
 import { getCoalitionIndustrialProfile, getNextMilestone, getRegimeIndustrialProfile } from '../game/industrial';
+import { TitleScreen } from './TitleScreen';
 
 const formatCompact = (value: number): string => Intl.NumberFormat('en', {
   notation: 'compact',
@@ -573,83 +574,11 @@ export default function GameDashboard() {
 
   if (!gameStarted && !showIntro) {
     return (
-      <div className="fixed inset-0 bg-[#0a0c10] flex items-center justify-center p-6 font-mono overflow-auto">
-        <div className="max-w-4xl w-full flex flex-col gap-8">
-          <header className="text-center space-y-4">
-            <h1 className="text-4xl md:text-6xl font-display text-primary tracking-[0.2em] drop-shadow-[0_0_15px_rgba(255,191,0,0.3)]">
-              ASYMMETRIC WAR
-            </h1>
-            <p className="text-muted-foreground font-pixel text-[10px] tracking-widest opacity-60">SELECT YOUR THEATER OF OPERATIONS</p>
-          </header>
-
-          <div className="grid md:grid-cols-3 gap-4">
-            {scenarios.map((scenario) => (
-              <button
-                key={scenario.id}
-                onClick={() => handleStartGame(scenario.id)}
-                className="flex flex-col gap-4 p-6 border-2 border-primary/20 bg-card/40 backdrop-blur-md hover:border-primary/60 hover:bg-primary/5 transition-all group text-left relative overflow-hidden"
-              >
-                <div className="flex justify-between items-start">
-                  <span className="text-3xl">{scenario.icon}</span>
-                  <span className={`text-[9px] font-pixel px-2 py-1 rounded border ${
-                    scenario.difficulty === 'Easy' ? 'border-success/40 text-success bg-success/10' :
-                    scenario.difficulty === 'Normal' ? 'border-primary/40 text-primary bg-primary/10' :
-                    'border-danger/40 text-danger bg-danger/10 shadow-[0_0_10px_rgba(255,0,0,0.2)]'
-                  }`}>
-                    {scenario.difficulty}
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  <h2 className="text-sm font-display text-primary">{scenario.name}</h2>
-                  <p className="text-[10px] text-muted-foreground leading-relaxed h-[60px] overflow-hidden">{scenario.description}</p>
-                </div>
-                <div className="pt-4 border-t border-primary/10 space-y-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <div className="text-[9px] text-coalition"><span className="font-bold">COALITION:</span> {scenario.coalitionStrength}</div>
-                  <div className="text-[9px] text-regime"><span className="font-bold">REGIME:</span> {scenario.regimeStrength}</div>
-                </div>
-              </button>
-            ))}
-          </div>
-
-          <div className="flex justify-center mt-12">
-             <button 
-               onClick={() => handleStartGame(null)}
-               className="px-8 py-3 border-2 border-primary/40 text-primary font-display text-xs hover:bg-primary hover:text-black transition-all tracking-[0.3em] bg-transparent"
-             >
-               DEFAULT SKIRMISH
-             </button>
-          </div>
-
-          <footer className="mt-12 flex justify-between items-center opacity-30 text-[10px]">
-            <span>V14 // GRAND STRATEGIST ENGINE</span>
-            {/* Legacy Key Button Removed - Now using Top Left Dot */}
-          </footer>
-
-          {showAdminLogin && (
-            <div className="fixed inset-0 bg-black/90 backdrop-blur-xl z-[200] flex items-center justify-center p-6 text-foreground">
-              <div className="w-80 p-8 border-2 border-primary/40 bg-card space-y-6">
-                <div className="text-center space-y-2">
-                  <h3 className="text-xs text-primary font-pixel uppercase">Admin Protocol</h3>
-                  <p className="text-[9px] text-muted-foreground">INPUT CLEARANCE CODE</p>
-                </div>
-                <input 
-                  type="password"
-                  autoFocus
-                  value={adminInput}
-                  onChange={(e) => setAdminInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && checkAdmin()}
-                  className="w-full bg-black border border-primary/20 p-2 text-center font-mono text-primary outline-none focus:border-primary/60"
-                  placeholder="********"
-                />
-                <div className="flex gap-2">
-                  <button onClick={checkAdmin} className="flex-1 py-2 bg-primary/20 border border-primary/40 text-primary text-[10px] font-bold hover:bg-primary/40">UNLOCK</button>
-                  <button onClick={() => setShowAdminLogin(false)} className="flex-1 py-2 border border-border text-muted-foreground text-[10px] font-bold">CANCEL</button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      <TitleScreen
+        scenarios={scenarios}
+        onStartSkirmish={() => handleStartGame(null)}
+        onStartScenario={(scenarioId) => handleStartGame(scenarioId)}
+      />
     );
   }
 
