@@ -10,6 +10,8 @@ export interface Scenario {
   coalitionStrength: string;
   regimeStrength: string;
   config: Partial<BalanceConfig>;
+  /** Optional starting point for scenarios that demonstrate an advanced war machine. */
+  initialUpgradeLevels?: Record<string, number>;
 }
 
 export const DEFAULT_SCENARIOS: Scenario[] = [
@@ -22,6 +24,30 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
     coalitionStrength: 'Paramètres standards',
     regimeStrength: 'Paramètres standards',
     config: {}
+  },
+  {
+    id: 'black_hole',
+    name: 'Le Trou Noir',
+    description: 'Les deux camps ont déjà franchi le seuil industriel. Ils peuvent maintenir le même rapport de force tout en multipliant arsenaux, crédit, cibles et déchets. Ici, le match nul est le sujet.',
+    difficulty: 'Extreme',
+    icon: '🕳️',
+    coalitionStrength: 'Crédit perpétuel et défense en réseau',
+    regimeStrength: 'Industrie distribuée et essaims récursifs',
+    config: {},
+    initialUpgradeLevels: {
+      c_credit_engine: 35,
+      c_parallel_arsenals: 15,
+      c_multi_targeting: 3,
+      c_networked_defense: 35,
+      c_media_campaign: 10,
+      c_censorship: 8,
+      c_war_fatigue_resist: 5,
+      c_war_economy: 15,
+      r_distributed_industry: 15,
+      r_swarm_carriers: 15,
+      r_recursive_warheads: 15,
+      r_hydra_cells: 15,
+    },
   },
   {
     id: 'iron_dome',

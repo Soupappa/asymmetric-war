@@ -9,11 +9,13 @@ export const UPGRADE_IDS: readonly string[] = [
   'c_precision', 'c_bunker_buster', 'c_carpet', 'c_fighter_doctrine', 'c_intelligence',
   'c_patriot_upgrade', 'c_minigun_upgrade', 'c_laser', 'c_radar_upgrade', 'c_scan_upgrade', 'c_mass_production',
   'c_strike_reload', 'c_fighter_reload', 'c_construction_speed', 'c_interceptor_reload', 'c_scan_size',
+  'c_credit_engine', 'c_parallel_arsenals', 'c_multi_targeting', 'c_networked_defense',
   'r_propaganda', 'r_martyrdom', 'r_cult_personality', 'r_jihad_tax', 'r_volunteer_army',
   'r_oil_refinery', 'r_smuggling', 'r_war_profiteering', 'r_black_market',
   'r_drone_factory', 'r_missile_factory', 'r_swarm_tactics', 'r_warhead_upgrade', 'r_stealth_drones', 'r_submunitions', 'r_cheap_drones',
   'r_drone_reload', 'r_missile_reload', 'r_construction_speed',
   'r_base_hardening', 'r_decoy_missiles', 'r_tunnel_network', 'r_camouflage', 'r_radar_jam', 'r_anti_air',
+  'r_distributed_industry', 'r_swarm_carriers', 'r_recursive_warheads', 'r_hydra_cells',
 ] as const;
 
 const UPGRADE_META: Record<string, { name: string; description: string }> = {
@@ -43,6 +45,10 @@ const UPGRADE_META: Record<string, { name: string; description: string }> = {
   c_fighter_reload: { name: 'Fighter Quick-Turn', description: '−8% fighter production time' },
   c_construction_speed: { name: 'Rapid Deployment', description: '−5% maintenance cost per level' },
   c_interceptor_reload: { name: 'Interceptor Surge', description: 'Interceptors recharge 15% faster' },
+  c_credit_engine: { name: 'Perpetual Credit Engine', description: 'Compounds war income and debt tolerance; milestone every 5 levels' },
+  c_parallel_arsenals: { name: 'Parallel Arsenals', description: 'Compounds strike batches and adds fighter lines every 5 levels' },
+  c_multi_targeting: { name: 'Multi-Target Doctrine', description: 'Each strike can service more targets; milestone every 5 levels' },
+  c_networked_defense: { name: 'Networked Defense', description: 'Each interceptor covers more incoming objects; milestone every 5 levels' },
   r_propaganda: { name: 'State Propaganda', description: '+2 fervor per tick' },
   r_martyrdom: { name: 'Martyrdom Doctrine', description: 'Destroyed bases give fervor instead of losing it' },
   r_cult_personality: { name: 'Cult of Personality', description: 'Fervor decay reduced by 15%' },
@@ -68,6 +74,10 @@ const UPGRADE_META: Record<string, { name: string; description: string }> = {
   r_camouflage: { name: 'Camouflage Tech', description: 'Civilian/fake bases harder to scan' },
   r_radar_jam: { name: 'Radar Jamming', description: 'Radar lockdown lasts 30% longer' },
   r_anti_air: { name: 'Anti-Air Systems', description: '+1 anti-air level vs strikes' },
+  r_distributed_industry: { name: 'Distributed War Industry', description: 'Compounds oil and base income; milestone every 5 levels' },
+  r_swarm_carriers: { name: 'Swarm Carriers', description: 'Each produced drone unit releases a growing microswarm' },
+  r_recursive_warheads: { name: 'Recursive Warheads', description: 'Each missile unfolds into a growing payload cloud' },
+  r_hydra_cells: { name: 'Hydra Cells', description: 'Base construction creates parallel autonomous cells every 5 levels' },
 };
 
 function buildUpgradeEffects(balance: BalanceConfig): Record<string, (s: import('./types').GameState, l: number) => void> {

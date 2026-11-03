@@ -220,6 +220,21 @@ export interface CombatLog {
   satiricalEvent?: string;
 }
 
+export interface WarLedger {
+  coalitionCommittedUsd: number;
+  regimeCommittedUsd: number;
+  totalCommittedUsd: number;
+  burnRateUsdPerTick: number;
+  materialCommittedTons: number;
+  materialDestroyedTons: number;
+  strategicBalance: number;
+  initialStrategicBalance: number;
+  strategicMovementRate: number;
+  costOfStatusQuo: number;
+  industrialScale: number;
+  industrialEra: 'localized' | 'industrial' | 'runaway' | 'black-hole';
+}
+
 // === GAME STATE ===
 export interface GameState {
   /** Initial seed and current deterministic random state. */
@@ -243,4 +258,5 @@ export interface GameState {
 
   coalitionPibBase: number;
   milestones: Record<string, boolean>;
+  ledger: WarLedger;
 }

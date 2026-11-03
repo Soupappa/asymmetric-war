@@ -17,6 +17,14 @@ import { sounds } from '../lib/soundUtils';
 import { loadScenarios, getDefaultConfig, Scenario } from '../game/scenarios';
 import { IntroSequence } from './IntroSequence';
 import { TutorialOverlay } from './TutorialOverlay';
+import { getCoalitionIndustrialProfile, getNextMilestone, getRegimeIndustrialProfile } from '../game/industrial';
+
+const formatCompact = (value: number): string => Intl.NumberFormat('en', {
+  notation: 'compact',
+  maximumFractionDigits: 1,
+}).format(Number.isFinite(value) ? value : 0);
+
+const formatUsd = (value: number): string => `$${formatCompact(value)}`;
 
 const Stat: React.FC<{ label: string; value: string | number; color?: string; small?: boolean }> = ({ label, value, color, small }) => (
   <div className="flex flex-col gap-0.5">
@@ -48,7 +56,7 @@ const StockDisplay: React.FC<{ label: string; stock: number; producing: boolean;
   return (
     <div className="flex items-center gap-2 text-[10px]">
       <span className="w-16 truncate">{label}</span>
-      <span className={`font-bold ${side === 'coalition' ? 'text-coalition' : 'text-regime'}`}>{stock}</span>
+      <span className={`font-bold ${side === 'coalition' ? 'text-coalition' : 'text-regime'}`} title={Math.round(stock).toLocaleString()}>{formatCompact(stock)}</span>
       {producing && (
         <div className="flex-1 h-1.5 bg-secondary rounded overflow-hidden relative">
           <div className={`h-full ${side === 'coalition' ? 'bg-coalition' : 'bg-regime'} transition-all ${isInstant ? 'animate-pulse' : ''}`} 
@@ -81,9 +89,9 @@ const StockDisplay: React.FC<{ label: string; stock: number; producing: boolean;
   const maxTier = getMaxUnlockedTier(state.upgrades, upgrade.branch, balance);
   const locked = upgrade.tier > maxTier;
 
-  // Visual level indicators
+  const compactLevels = upgrade.maxLevel > 15;
   const dots = [];
-  for (let i = 0; i < upgrade.maxLevel; i++) {
+  for (let i = 0; i < Math.min(upgrade.maxLevel, 15); i++) {
     dots.push(
       <span key={i} className={`text-[8px] leading-none ${i < level ? (side === 'coalition' ? 'text-coalition shadow-[0_0_5px_rgba(30,144,255,0.5)]' : 'text-regime shadow-[0_0_5px_rgba(255,69,0,0.5)]') : 'text-muted-foreground opacity-30 italic'}`}>
         {i < level ? '★' : '•'}
@@ -110,7 +118,13 @@ const StockDisplay: React.FC<{ label: string; stock: number; producing: boolean;
           <div className="text-left font-display tracking-tight text-[10px] uppercase truncate flex-1">
             {locked && '🔒 '}{upgrade.name}
           </div>
-          <div className="flex gap-0.5">{dots}</div>
+          <div className="flex gap-0.5 items-center">
+            {compactLevels ? (
+              <span className={`font-mono ${side === 'coalition' ? 'text-coalition' : 'text-regime'}`}>
+                LV {level}/{upgrade.maxLevel}
+              </span>
+            ) : dots}
+          </div>
         </div>
         <div className="flex justify-between items-center gap-2">
           <div className="opacity-70 text-[9px] text-left leading-tight truncate-multiline max-h-[22px] overflow-hidden">{upgrade.description}</div>
@@ -123,6 +137,17 @@ const StockDisplay: React.FC<{ label: string; stock: number; producing: boolean;
                 </span>}
           </div>
         </div>
+        {compactLevels && !maxed && (
+          <div className="mt-0.5 flex items-center gap-2 text-[8px] text-muted-foreground">
+            <span>MILESTONE {getNextMilestone(level)}</span>
+            <div className="h-1 flex-1 bg-secondary overflow-hidden rounded-full">
+              <div
+                className={side === 'coalition' ? 'h-full bg-coalition' : 'h-full bg-regime'}
+                style={{ width: `${(level % 5) * 20}%` }}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </button>
   );
@@ -222,8 +247,9 @@ export default function GameDashboard() {
     sounds.play('click');
     const b = await loadMergedBalance();
     const newConfig = await getDefaultConfig(b, scenarioId || undefined);
+    const scenario = scenarios.find((candidate) => candidate.id === scenarioId);
     setBalance(newConfig);
-    setState(createInitialState(newConfig));
+    setState(createInitialState(newConfig, undefined, scenario?.initialUpgradeLevels));
     setSelectedScenario(scenarioId);
     setShowIntro(true);
   };
@@ -488,6 +514,8 @@ export default function GameDashboard() {
   const coalitionUpgrades = upgrades.filter(u => u.side === 'coalition');
   const regimeBranches = [...new Set(regimeUpgrades.map(u => u.branch))];
   const coalitionBranches = [...new Set(coalitionUpgrades.map(u => u.branch))];
+  const coalitionIndustrial = getCoalitionIndustrialProfile(state);
+  const regimeIndustrial = getRegimeIndustrialProfile(state);
 
   const aliveBases = state.regime.bases.filter(b => b.alive);
   const militaryBases = aliveBases.filter(b => b.type === 'military');
@@ -669,6 +697,49 @@ export default function GameDashboard() {
         </div>
       </header>
 
+      <section className="grid grid-cols-[1.15fr_1.7fr_1fr_1fr] border-b border-border bg-card/70 min-h-[62px]">
+        <div className="px-4 py-2 border-r border-border flex flex-col justify-center">
+          <span className="stat-label">Industrial state</span>
+          <div className="flex items-baseline gap-2">
+            <span className={`font-display text-sm uppercase tracking-widest ${
+              state.ledger.industrialEra === 'black-hole' ? 'text-danger animate-pulse'
+                : state.ledger.industrialEra === 'runaway' ? 'text-warning'
+                : state.ledger.industrialEra === 'industrial' ? 'text-primary'
+                : 'text-muted-foreground'
+            }`}>{state.ledger.industrialEra.replace('-', ' ')}</span>
+            <span className="text-[9px] text-muted-foreground">×{formatCompact(state.ledger.industrialScale)}</span>
+          </div>
+        </div>
+        <div className="px-5 py-2 border-r border-border flex items-center justify-between gap-5 bg-black/20">
+          <div>
+            <span className="stat-label">Cost of the status quo</span>
+            <div className="font-display text-lg text-primary tracking-wide">{formatUsd(state.ledger.costOfStatusQuo)}</div>
+          </div>
+          <div className="text-right">
+            <span className="stat-label">Strategic movement</span>
+            <div className="font-mono text-xs text-muted-foreground">{state.ledger.strategicMovementRate.toExponential(2)}/t</div>
+          </div>
+        </div>
+        <div className="px-4 py-2 border-r border-border flex flex-col justify-center">
+          <span className="stat-label">Resource burn</span>
+          <span className="font-display text-sm text-warning">{formatUsd(state.ledger.burnRateUsdPerTick)}/t</span>
+        </div>
+        <div className="px-4 py-2 flex items-center justify-between gap-4">
+          <div>
+            <span className="stat-label">Metal committed</span>
+            <div className="font-mono text-xs">{formatCompact(state.ledger.materialCommittedTons)} t</div>
+          </div>
+          <div className="text-right">
+            <span className="stat-label">Payload / coverage</span>
+            <div className="font-mono text-[10px]">
+              <span className="text-regime">{regimeIndustrial.dronePayload}×</span>
+              <span className="text-muted-foreground"> / </span>
+              <span className="text-coalition">{coalitionIndustrial.interceptorCoverage}×</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Tutorial Overlay */}
       {showTutorial && <TutorialOverlay onComplete={handleTutorialComplete} />}
 
@@ -686,7 +757,7 @@ export default function GameDashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-[280px_1fr_280px] gap-2 p-2" style={{ height: 'calc(100vh - 48px)' }}>
+      <div className="grid grid-cols-[280px_1fr_280px] gap-2 p-2" style={{ height: 'calc(100vh - 110px)' }}>
         {/* COALITION SIDE */}
         <div className="overflow-y-auto pr-1 text-[11px]" data-tutorial="tutorial-coalition-side">
           <div className="sticky top-0 z-10 space-y-2 pb-2">
@@ -730,7 +801,7 @@ export default function GameDashboard() {
               <StockDisplay label="Strikes" stock={state.coalition.strikeStock.stock} producing={state.coalition.strikeStock.producing}
                 progress={state.coalition.strikeStock.productionProgress} time={effectiveStrikeTime} side="coalition" />
               <div className="flex gap-1 mt-1">
-                <ActionBtn onClick={() => handleAction(buyStrike)} disabled={!canPlayCoalition} side="coalition" className="flex-1">{`Order +$${auto.strikeOrderDebt.toLocaleString()} debt`}</ActionBtn>
+                <ActionBtn onClick={() => handleAction(buyStrike)} disabled={!canPlayCoalition} side="coalition" className="flex-1">{`Order ×${coalitionIndustrial.strikeBatch} +$${(auto.strikeOrderDebt * coalitionIndustrial.strikeBatch).toLocaleString()} debt`}</ActionBtn>
                 <ToggleBtn active={state.coalition.strikeStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'strike')} label="Auto" side="coalition" />
               </div>
               <div className="flex gap-1 mt-1">
@@ -743,7 +814,7 @@ export default function GameDashboard() {
               <StockDisplay label="Fighters" stock={state.coalition.fighterStock.stock} producing={state.coalition.fighterStock.producing}
                 progress={state.coalition.fighterStock.productionProgress} time={effectiveFighterTime} side="coalition" />
               <div className="flex gap-1 mt-1">
-                <ActionBtn onClick={() => handleAction(buyFighter)} disabled={!canPlayCoalition} side="coalition" className="flex-1">{`Order +$${auto.fighterOrderDebt.toLocaleString()} debt`}</ActionBtn>
+                <ActionBtn onClick={() => handleAction(buyFighter)} disabled={!canPlayCoalition} side="coalition" className="flex-1">{`Order ×${coalitionIndustrial.fighterBatch} +$${(auto.fighterOrderDebt * coalitionIndustrial.fighterBatch).toLocaleString()} debt`}</ActionBtn>
                 <ToggleBtn active={state.coalition.fighterStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'fighter')} label="Auto" side="coalition" />
               </div>
               <div className="flex gap-1 mt-1">

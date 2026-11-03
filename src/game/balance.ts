@@ -585,6 +585,10 @@ export const DEFAULT_BALANCE: BalanceConfig = {
       interceptorBaseRechargeTime: 2,
       interceptorRechargeReductionPerLevel: 0.15,
     },
+    c_credit_engine: { baseCost: 8000, costExponent: 1.26, maxLevel: 50, side: 'coalition', branch: 'Spin Doctor', tier: 4, researchTime: 12 },
+    c_parallel_arsenals: { baseCost: 10000, costExponent: 1.27, maxLevel: 50, side: 'coalition', branch: 'War Falcon', tier: 4, researchTime: 12 },
+    c_multi_targeting: { baseCost: 9000, costExponent: 1.26, maxLevel: 50, side: 'coalition', branch: 'War Falcon', tier: 4, researchTime: 12 },
+    c_networked_defense: { baseCost: 9000, costExponent: 1.26, maxLevel: 50, side: 'coalition', branch: 'War Falcon', tier: 4, researchTime: 12 },
     r_propaganda: { baseCost: 30, costExponent: 1.4, maxLevel: 15, side: 'regime', branch: 'Supreme Leader', tier: 1, researchTime: 8 },
     r_martyrdom: { baseCost: 60, costExponent: 1.5, maxLevel: 8, side: 'regime', branch: 'Supreme Leader', tier: 2, researchTime: 15 },
     r_cult_personality: { baseCost: 100, costExponent: 1.6, maxLevel: 6, side: 'regime', branch: 'Supreme Leader', tier: 3, researchTime: 20 },
@@ -614,6 +618,10 @@ export const DEFAULT_BALANCE: BalanceConfig = {
     r_camouflage: { baseCost: 90, costExponent: 1.6, maxLevel: 6, side: 'regime', branch: 'Tactical Harassment', tier: 3, researchTime: 20 },
     r_radar_jam: { baseCost: 120, costExponent: 1.65, maxLevel: 5, side: 'regime', branch: 'Tactical Harassment', tier: 3, researchTime: 22 },
     r_anti_air: { baseCost: 50, costExponent: 1.5, maxLevel: 15, side: 'regime', branch: 'Tactical Harassment', tier: 1, researchTime: 8 },
+    r_distributed_industry: { baseCost: 180, costExponent: 1.24, maxLevel: 50, side: 'regime', branch: 'Supreme Leader', tier: 4, researchTime: 10 },
+    r_swarm_carriers: { baseCost: 220, costExponent: 1.25, maxLevel: 50, side: 'regime', branch: 'Tactical Harassment', tier: 4, researchTime: 10 },
+    r_recursive_warheads: { baseCost: 240, costExponent: 1.25, maxLevel: 50, side: 'regime', branch: 'Tactical Harassment', tier: 4, researchTime: 10 },
+    r_hydra_cells: { baseCost: 260, costExponent: 1.25, maxLevel: 50, side: 'regime', branch: 'Tactical Harassment', tier: 4, researchTime: 10 },
   },
 };
 

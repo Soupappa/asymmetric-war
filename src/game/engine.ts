@@ -3,6 +3,8 @@ import type { BalanceConfig } from './balance';
 import { getUpgrades, getUpgradeCost } from './upgrades';
 import { runRegimeAI, runCoalitionAI } from './ai';
 import { createRuntimeSeed, nextRandom, normalizeSeed } from './rng';
+import { getCoalitionIndustrialProfile, getIndustrialEra, getRegimeIndustrialProfile } from './industrial';
+import { updateWarLedger } from './accounting';
 
 function createBase(
   balance: BalanceConfig,
@@ -27,7 +29,11 @@ function createBase(
   };
 }
 
-export function createInitialState(balance: BalanceConfig, requestedSeed: number = createRuntimeSeed()): GameState {
+export function createInitialState(
+  balance: BalanceConfig,
+  requestedSeed: number = createRuntimeSeed(),
+  initialUpgradeLevels: Record<string, number> = {},
+): GameState {
   const seed = normalizeSeed(requestedSeed);
   const randomState = { rngState: seed };
   const random = () => nextRandom(randomState);
@@ -40,7 +46,7 @@ export function createInitialState(balance: BalanceConfig, requestedSeed: number
   const bases: RegimeBase[] = [];
   for (let i = 0; i < balance.global.militaryBaseCount; i++) bases.push(createBase(balance, random, i, 'military'));
 
-  return {
+  const state: GameState = {
     seed,
     rngState: randomState.rngState,
     nextBaseId: balance.global.militaryBaseCount,
@@ -93,13 +99,42 @@ export function createInitialState(balance: BalanceConfig, requestedSeed: number
     upgrades, combatLog: [], gameOver: false, winner: null, winReason: '',
     autoFireRegime: false, autoFireCoalition: false,
     coalitionPibBase: balance.global.coalitionPibBase, milestones: {},
+    ledger: {
+      coalitionCommittedUsd: 0,
+      regimeCommittedUsd: 0,
+      totalCommittedUsd: 0,
+      burnRateUsdPerTick: 0,
+      materialCommittedTons: 0,
+      materialDestroyedTons: 0,
+      strategicBalance: ci.handFree / 100 - 1,
+      initialStrategicBalance: ci.handFree / 100 - 1,
+      strategicMovementRate: 0,
+      costOfStatusQuo: 0,
+      industrialScale: 1,
+      industrialEra: 'localized',
+    },
   };
+
+  for (const [id, requestedLevel] of Object.entries(initialUpgradeLevels)) {
+    const definition = upgradeList.find((upgrade) => upgrade.id === id);
+    if (!definition || !state.upgrades[id]) continue;
+    const level = Math.min(definition.maxLevel, Math.max(0, Math.floor(requestedLevel)));
+    state.upgrades[id].level = level;
+    if (level > 0) definition.effect(state, level);
+  }
+
+  const industrial = getIndustrialEra(state);
+  state.ledger.industrialScale = industrial.scale;
+  state.ledger.industrialEra = industrial.era;
+  state.phase = determinePhase(state);
+  return state;
 }
 
-function determinePhase(state: GameState, balance: BalanceConfig): GamePhase {
+function determinePhase(state: GameState): GamePhase {
   if (state.regime.nuclearUnlocked) return 'nuclear';
-  if (state.tick < balance.phases.earlyMaxTickExclusive) return 'early';
-  if (state.tick < balance.phases.midMaxTickExclusive) return 'mid';
+  const { era } = getIndustrialEra(state);
+  if (era === 'localized') return 'early';
+  if (era === 'industrial') return 'mid';
   return 'late';
 }
 
@@ -126,6 +161,7 @@ function processStockProduction(state: GameState, balance: BalanceConfig) {
   const fd = balance.simulation.fervor;
   const r = state.regime;
   const c = state.coalition;
+  const coalitionIndustrial = getCoalitionIndustrialProfile(state);
 
   const droneTimeReduction = 1 - (state.upgrades.r_drone_factory?.level ?? 0) * sp.droneFactoryTimeReductionPerLevel;
   const reloadDroneBonus = 1 - (state.upgrades.r_drone_reload?.level ?? 0) * sp.droneReloadTimeReductionPerLevel;
@@ -166,19 +202,22 @@ function processStockProduction(state: GameState, balance: BalanceConfig) {
 
   const strikeReloadBonus = 1 - (state.upgrades.c_strike_reload?.level ?? 0) * sp.strikeReloadTimeReductionPerLevel;
   const effectiveStrikeTime = Math.max(sp.minStrikeProductionTicks, c.strikeStock.productionTime * strikeReloadBonus);
+  const strikeBatch = coalitionIndustrial.strikeBatch;
   // Place order immediately if autoBuy is on and nothing in queue
   if (c.strikeStock.autoBuy && !c.strikeStock.producing) {
-    c.debt += ab.strikeOrderDebt; c.totalDebtAccumulated += ab.strikeOrderDebt;
+    const orderDebt = ab.strikeOrderDebt * strikeBatch;
+    c.debt += orderDebt; c.totalDebtAccumulated += orderDebt;
     c.strikeStock.producing = true;
   }
   if (c.strikeStock.producing) {
     c.strikeStock.productionProgress += 1;
     while (c.strikeStock.productionProgress >= effectiveStrikeTime) {
-      c.strikeStock.stock += 1;
+      c.strikeStock.stock += strikeBatch;
       c.strikeStock.productionProgress -= effectiveStrikeTime;
       if (c.strikeStock.autoBuy) {
         // Immediately start next order for continuous production
-        c.debt += ab.strikeOrderDebt; c.totalDebtAccumulated += ab.strikeOrderDebt;
+        const orderDebt = ab.strikeOrderDebt * strikeBatch;
+        c.debt += orderDebt; c.totalDebtAccumulated += orderDebt;
         // producing stays true
       } else {
         c.strikeStock.producing = false;
@@ -189,18 +228,21 @@ function processStockProduction(state: GameState, balance: BalanceConfig) {
 
   const fighterReloadBonus = 1 - (state.upgrades.c_fighter_reload?.level ?? 0) * sp.fighterReloadTimeReductionPerLevel;
   const effectiveFighterTime = Math.max(sp.minFighterProductionTicks, c.fighterStock.productionTime * fighterReloadBonus);
+  const fighterBatch = coalitionIndustrial.fighterBatch;
   // Place order immediately if autoBuy is on and nothing in queue
   if (c.fighterStock.autoBuy && !c.fighterStock.producing) {
-    c.debt += ab.fighterOrderDebt; c.totalDebtAccumulated += ab.fighterOrderDebt;
+    const orderDebt = ab.fighterOrderDebt * fighterBatch;
+    c.debt += orderDebt; c.totalDebtAccumulated += orderDebt;
     c.fighterStock.producing = true;
   }
   if (c.fighterStock.producing) {
     c.fighterStock.productionProgress += 1;
     while (c.fighterStock.productionProgress >= effectiveFighterTime) {
-      c.fighterStock.stock += 1;
+      c.fighterStock.stock += fighterBatch;
       c.fighterStock.productionProgress -= effectiveFighterTime;
       if (c.fighterStock.autoBuy) {
-        c.debt += ab.fighterOrderDebt; c.totalDebtAccumulated += ab.fighterOrderDebt;
+        const orderDebt = ab.fighterOrderDebt * fighterBatch;
+        c.debt += orderDebt; c.totalDebtAccumulated += orderDebt;
         // producing stays true
       } else {
         c.fighterStock.producing = false;
@@ -247,9 +289,12 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     state = runCoalitionAI(state, balance);
   }
 
-  state.phase = determinePhase(state, balance);
+  state.phase = determinePhase(state);
   const r = state.regime;
   const c = state.coalition;
+  const coalitionIndustrial = getCoalitionIndustrialProfile(state);
+  const regimeIndustrial = getRegimeIndustrialProfile(state);
+  const networkedDefenseLevel = state.upgrades.c_networked_defense?.level ?? 0;
   const ce = balance.coalition.economy;
   const sc = balance.simulation.combat;
   const su = balance.simulation.upgrades;
@@ -279,7 +324,11 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
   const oilRefBonus = 1 + (state.upgrades.r_oil_refinery?.level ?? 0) * su.oilRefineryBonusPerLevel;
   const smugglingReduction = 1 - (state.upgrades.r_smuggling?.level ?? 0) * su.smugglingReductionPerLevel;
   const oilDiminishing = Math.max(re.oilDiminishingMin, 1 - r.oilShippingLevel * re.oilDiminishingPerShippingLevel * smugglingReduction);
-  r.moneyRegen = re.moneyRegenBase + r.oilShippingLevel * re.oilShippingIncomePerLevel * oilDiminishing * oilRefBonus + aliveBases.length * re.moneyRegenPerAliveBase;
+  r.moneyRegen = (
+    re.moneyRegenBase
+    + r.oilShippingLevel * re.oilShippingIncomePerLevel * oilDiminishing * oilRefBonus
+    + aliveBases.length * re.moneyRegenPerAliveBase
+  ) * regimeIndustrial.incomeMultiplier;
   r.money += r.moneyRegen;
 
   const totalBurial = aliveBases.reduce((s, b) => s + b.burialLevel, 0);
@@ -302,7 +351,12 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
   for (let i = 0; i < r.baseBuildQueue.length; i++) {
     r.baseBuildQueue[i].timer -= 1;
     if (r.baseBuildQueue[i].timer <= 0) {
-      r.bases.push(createBase(balance, random, state.nextBaseId++, r.baseBuildQueue[i].type)); r.totalBasesBuilt += 1;
+      const type = r.baseBuildQueue[i].type;
+      const completedCount = type === 'military' ? regimeIndustrial.baseBatch : 1;
+      for (let built = 0; built < completedCount; built++) {
+        r.bases.push(createBase(balance, random, state.nextBaseId++, type));
+        r.totalBasesBuilt += 1;
+      }
       finishedBases.push(i);
     }
   }
@@ -329,7 +383,7 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
   c.debt += c.maintenanceCost / ce.debtFromMaintenanceDivisor; c.totalDebtAccumulated += c.maintenanceCost / ce.debtFromMaintenanceDivisor;
 
   const bondBonus = 1 + (state.upgrades.c_war_bonds_upgrade?.level ?? 0) * su.warBondsIncomeBonusPerLevel;
-  const income = c.incomePerTick * bondBonus;
+  const income = c.incomePerTick * bondBonus * coalitionIndustrial.creditMultiplier;
   c.debt = Math.max(0, c.debt - income);
 
   if ((state.upgrades.c_allied_aid?.level ?? 0) > 0 && state.tick % ce.alliedAidTickInterval === 0) {
@@ -341,7 +395,7 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
 
   const debtRatio = c.debt / state.coalitionPibBase * ce.debtRatioToPercentMultiplier;
   const toleranceBonus = (state.upgrades.c_war_economy?.level ?? 0) * ce.warEconomyToleranceBonusPerLevel;
-  const effectiveTolerance = c.debtBreakdownTolerance + toleranceBonus;
+  const effectiveTolerance = (c.debtBreakdownTolerance + toleranceBonus) * coalitionIndustrial.toleranceMultiplier;
   const gdpBonus = (state.upgrades.c_gdp_growth?.level ?? 0) * ce.gdpGrowthDerivativePerLevel;
   const publicTaxBonus = c.publicTaxLevel * ce.publicTaxDerivativePerLevel;
 
@@ -449,18 +503,17 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     const batch = Math.min(r.droneStock.stock, sc.autoLaunchMaxDrones);
     r.droneStock.stock -= batch;
     newlyLaunchedDrones += batch;
-    r.totalDronesLaunched += batch;
   }
   if (newlyLaunchedDrones > 0) {
+    const physicalDrones = newlyLaunchedDrones * regimeIndustrial.dronePayload;
+    r.totalDronesLaunched += physicalDrones;
     r.flyingDrones = r.flyingDrones || [];
-    // Individualize for swarm effect
-    for (let i = 0; i < newlyLaunchedDrones; i++) {
-      r.flyingDrones.push({ 
-        launched: 1, intercepted: 0, impacts: 0, 
-        timer: DRONE_FLIGHT_TIME + Math.floor(i * 0.8),
-        targetX: 0.08, targetY: 0.1 + random() * 0.8
-      });
-    }
+    // One aggregated group can represent an arbitrarily large microswarm.
+    r.flyingDrones.push({
+      launched: physicalDrones, intercepted: 0, impacts: 0,
+      timer: DRONE_FLIGHT_TIME,
+      targetX: 0.08, targetY: 0.1 + random() * 0.8,
+    });
   }
 
   // Missile launches
@@ -470,18 +523,16 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     const batch = Math.min(r.missileStock.stock, sc.autoLaunchMaxMissiles);
     r.missileStock.stock -= batch;
     newlyLaunchedMissiles += batch;
-    r.totalMissilesLaunched += batch;
   }
   if (newlyLaunchedMissiles > 0) {
+    const physicalWarheads = newlyLaunchedMissiles * regimeIndustrial.missilePayload;
+    r.totalMissilesLaunched += physicalWarheads;
     r.flyingMissiles = r.flyingMissiles || [];
-    // Individualize missiles
-    for (let i = 0; i < newlyLaunchedMissiles; i++) {
-      r.flyingMissiles.push({ 
-        launched: 1, intercepted: 0, impacts: 0, 
-        timer: MISSILE_FLIGHT_TIME + Math.floor(i * 1.2),
-        targetX: 0.08, targetY: 0.1 + random() * 0.8
-      });
-    }
+    r.flyingMissiles.push({
+      launched: physicalWarheads, intercepted: 0, impacts: 0,
+      timer: MISSILE_FLIGHT_TIME,
+      targetX: 0.08, targetY: 0.1 + random() * 0.8,
+    });
   }
 
   // Fighter launches
@@ -587,7 +638,11 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     
     const progress = (DRONE_FLIGHT_TIME - d.timer) / DRONE_FLIGHT_TIME;
     const detectionLine = 1 - c.fogOfWarLimit;
-    const isVisible = progress >= detectionLine && !r.radarLockdownActive;
+    const networkedJammingCoverage = Math.min(0.8, networkedDefenseLevel / 50);
+    const isVisible = progress >= detectionLine && (!r.radarLockdownActive || networkedDefenseLevel >= 5);
+    const interceptorCoverage = r.radarLockdownActive
+      ? Math.max(1, Math.floor(coalitionIndustrial.interceptorCoverage * networkedJammingCoverage))
+      : coalitionIndustrial.interceptorCoverage;
 
     if (isVisible) {
       // 1. Minigun Auto-Cannon (Short range: 30% of map, meaning progress >= 0.70)
@@ -616,17 +671,18 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
       const backupRange = sc.patriotBackupRange;
       if (progress >= backupRange) {
         let remaining = d.launched - d.intercepted;
-        for (let i = 0; i < remaining; i++) {
-          const readyPatriot = c.patriotUnits.find(u => u.reloadTimer <= 0);
-          if (readyPatriot && c.interceptorStock > 0) {
-            readyPatriot.reloadTimer = currentRechargeTime;
-            c.interceptorStock -= 1;
-            c.totalPatriotShots += 1;
-            if (random() < interceptorEfficiency) {
-              d.intercepted += 1;
-              c.totalDronePatriotKills += 1;
-            }
-          } else break;
+        const readyPatriots = c.patriotUnits.filter((unit) => unit.reloadTimer <= 0);
+        const shots = Math.min(readyPatriots.length, c.interceptorStock, remaining);
+        for (let shot = 0; shot < shots && remaining > 0; shot++) {
+          readyPatriots[shot].reloadTimer = currentRechargeTime;
+          c.interceptorStock -= 1;
+          c.totalPatriotShots += 1;
+          if (random() < interceptorEfficiency) {
+            const kills = Math.min(interceptorCoverage, remaining);
+            d.intercepted += kills;
+            c.totalDronePatriotKills += kills;
+            remaining -= kills;
+          }
         }
       }
     }
@@ -653,23 +709,25 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     // Check if detected (crosses fog line)
     const progress = (MISSILE_FLIGHT_TIME - updatedGroup.timer) / MISSILE_FLIGHT_TIME;
     const detectionLine = 1 - c.fogOfWarLimit;
-    const isVisible = progress >= detectionLine && !r.radarLockdownActive;
+    const networkedJammingCoverage = Math.min(0.8, networkedDefenseLevel / 50);
+    const isVisible = progress >= detectionLine && (!r.radarLockdownActive || networkedDefenseLevel >= 5);
+    const interceptorCoverage = r.radarLockdownActive
+      ? Math.max(1, Math.floor(coalitionIndustrial.interceptorCoverage * networkedJammingCoverage))
+      : coalitionIndustrial.interceptorCoverage;
 
     if (isVisible) {
       // Try to intercept remaining missiles in this group
       let remainingToIntercept = updatedGroup.launched - updatedGroup.intercepted;
-      for (let i = 0; i < remainingToIntercept; i++) {
-        const readyPatriot = c.patriotUnits.find(u => u.reloadTimer <= 0);
-        if (readyPatriot && c.interceptorStock > 0) {
-          // FIRE SHOT
-          readyPatriot.reloadTimer = currentRechargeTime;
-          c.interceptorStock -= 1;
-          c.totalPatriotShots += 1;
-          if (random() < interceptorEfficiency) {
-            updatedGroup.intercepted += 1;
-          }
-        } else {
-          break; // No more ready patriots or stock
+      const readyPatriots = c.patriotUnits.filter((unit) => unit.reloadTimer <= 0);
+      const shots = Math.min(readyPatriots.length, c.interceptorStock, remainingToIntercept);
+      for (let shot = 0; shot < shots && remainingToIntercept > 0; shot++) {
+        readyPatriots[shot].reloadTimer = currentRechargeTime;
+        c.interceptorStock -= 1;
+        c.totalPatriotShots += 1;
+        if (random() < interceptorEfficiency) {
+          const kills = Math.min(interceptorCoverage, remainingToIntercept);
+          updatedGroup.intercepted += kills;
+          remainingToIntercept -= kills;
         }
       }
     }
@@ -713,14 +771,21 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     supportChange += sc.interceptionSupportBonus;
   } else if (totalIncoming > 0) {
     const deficit = sc.interceptionSupportThreshold - interceptionRate;
-    supportChange -= deficit * deficit * sc.interceptionDeficitSquaredMultiplier;
+    const networkConfidence = Math.max(0.1, 1 - networkedDefenseLevel * 0.025);
+    supportChange -= deficit * deficit * sc.interceptionDeficitSquaredMultiplier * networkConfidence;
   }
-  supportChange -= arrivingMissileImpacts * sc.missileImpactSupportMultiplier * censorshipBonus;
-  supportChange -= arrivingDroneImpacts * sc.droneImpactSupportMultiplier * mediaBonus;
+  // Political shock grows far slower than industrial throughput. This keeps a
+  // million-object war materially absurd without turning one leaked swarm into
+  // an automatic macro-state deletion.
+  const missileImpactPressure = Math.log2(1 + arrivingMissileImpacts);
+  const droneImpactPressure = Math.log2(1 + arrivingDroneImpacts);
+  supportChange -= missileImpactPressure * sc.missileImpactSupportMultiplier * censorshipBonus;
+  supportChange -= droneImpactPressure * sc.droneImpactSupportMultiplier * mediaBonus;
   supportChange -= sc.naturalSupportDecayPerTick * fatiguResist;
 
   if ((state.upgrades.c_carpet?.level ?? 0) > 0) {
-    supportChange -= su.carpetSupportPenaltyPerLevel * (state.upgrades.c_carpet?.level ?? 0);
+    const managedVisibility = Math.max(0.1, mediaBonus) * Math.max(0.1, fatiguResist);
+    supportChange -= su.carpetSupportPenaltyPerLevel * (state.upgrades.c_carpet?.level ?? 0) * managedVisibility;
   }
 
   c.publicSupportDerivative = supportChange;
@@ -753,7 +818,8 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     const baseHardening = 1 + (state.upgrades.r_base_hardening?.level ?? 0) * su.baseHardeningPerLevel;
     const defMod = (1 + r.antiAirLevel * su.antiAirPerLevel) * baseHardening;
 
-    for (let i = 0; i < arrivingStrikes; i++) {
+    const targetAttempts = arrivingStrikes * coalitionIndustrial.strikeTargetCoverage;
+    for (let i = 0; i < targetAttempts; i++) {
       const hitChance = (c.strikeAccuracy * c.intelligenceModifier * carpetBonus) / defMod;
 
       if (random() < hitChance) {
@@ -932,6 +998,11 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     state.winReason = 'Nuclear launch successful';
   }
 
+  updateWarLedger(state, prev, { basesDestroyed, fakeBasesDestroyed: fakeBasesHit, radarsDestroyed });
+  // Destroyed installations are already represented in the log and ledger.
+  // Removing them keeps long exponential matches bounded to the live battlefield.
+  r.bases = r.bases.filter((base) => base.alive);
+
   return state;
 }
 
@@ -967,7 +1038,8 @@ export function buildRadar(state: GameState, balance: BalanceConfig): GameState 
 
 export function buyStrike(state: GameState, balance: BalanceConfig): GameState {
   const s: GameState = JSON.parse(JSON.stringify(state));
-  s.coalition.debt += balance.simulation.autoBuy.strikeOrderDebt; s.coalition.totalDebtAccumulated += balance.simulation.autoBuy.strikeOrderDebt;
+  const orderDebt = balance.simulation.autoBuy.strikeOrderDebt * getCoalitionIndustrialProfile(s).strikeBatch;
+  s.coalition.debt += orderDebt; s.coalition.totalDebtAccumulated += orderDebt;
   s.coalition.strikeStock.producing = true;
   s.coalition.strikeStock.productionProgress = 0;
   return s;
@@ -975,7 +1047,8 @@ export function buyStrike(state: GameState, balance: BalanceConfig): GameState {
 
 export function buyFighter(state: GameState, balance: BalanceConfig): GameState {
   const s: GameState = JSON.parse(JSON.stringify(state));
-  s.coalition.debt += balance.simulation.autoBuy.fighterOrderDebt; s.coalition.totalDebtAccumulated += balance.simulation.autoBuy.fighterOrderDebt;
+  const orderDebt = balance.simulation.autoBuy.fighterOrderDebt * getCoalitionIndustrialProfile(s).fighterBatch;
+  s.coalition.debt += orderDebt; s.coalition.totalDebtAccumulated += orderDebt;
   s.coalition.fighterStock.producing = true;
   s.coalition.fighterStock.productionProgress = 0;
   return s;
@@ -1178,7 +1251,6 @@ export function regimeLaunchDrones(state: GameState, count: number): GameState {
   if (available <= 0) return state;
   const s: GameState = JSON.parse(JSON.stringify(state));
   s.regime.droneStock.stock -= available;
-  s.regime.totalDronesLaunched += available;
   s.regime.manualDronesToLaunch = (s.regime.manualDronesToLaunch || 0) + available;
   return s;
 }
@@ -1188,7 +1260,6 @@ export function regimeLaunchMissiles(state: GameState, count: number): GameState
   if (available <= 0) return state;
   const s: GameState = JSON.parse(JSON.stringify(state));
   s.regime.missileStock.stock -= available;
-  s.regime.totalMissilesLaunched += available;
   s.regime.manualMissilesToLaunch = (s.regime.manualMissilesToLaunch || 0) + available;
   return s;
 }

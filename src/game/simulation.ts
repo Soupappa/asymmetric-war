@@ -7,6 +7,7 @@ export interface SimulationOptions {
   maxTicks?: number;
   sampleEvery?: number;
   role?: PlayerRole;
+  initialUpgradeLevels?: Record<string, number>;
 }
 
 export interface SimulationSample {
@@ -30,6 +31,15 @@ export interface SimulationSample {
     dronesLaunched: number;
     missilesLaunched: number;
   };
+  warMachine: {
+    industrialScale: number;
+    industrialEra: GameState['ledger']['industrialEra'];
+    totalCommittedUsd: number;
+    burnRateUsdPerTick: number;
+    costOfStatusQuo: number;
+    strategicMovementRate: number;
+    materialCommittedTons: number;
+  };
 }
 
 export interface SimulationResult {
@@ -51,6 +61,11 @@ export interface SimulationBatchSummary {
   medianTicks: number;
   p10Ticks: number;
   p90Ticks: number;
+  medianIndustrialScale: number;
+  medianCommittedUsd: number;
+  winReasons: Record<string, number>;
+  medianFinalEconomy: number;
+  medianFinalSupport: number;
   results: SimulationResult[];
 }
 
@@ -76,13 +91,22 @@ function sampleState(state: GameState): SimulationSample {
       dronesLaunched: state.regime.totalDronesLaunched,
       missilesLaunched: state.regime.totalMissilesLaunched,
     },
+    warMachine: {
+      industrialScale: state.ledger.industrialScale,
+      industrialEra: state.ledger.industrialEra,
+      totalCommittedUsd: state.ledger.totalCommittedUsd,
+      burnRateUsdPerTick: state.ledger.burnRateUsdPerTick,
+      costOfStatusQuo: state.ledger.costOfStatusQuo,
+      strategicMovementRate: state.ledger.strategicMovementRate,
+      materialCommittedTons: state.ledger.materialCommittedTons,
+    },
   };
 }
 
 export function runHeadlessSimulation(balance: BalanceConfig, options: SimulationOptions): SimulationResult {
   const maxTicks = Math.max(1, Math.floor(options.maxTicks ?? 2_000));
   const sampleEvery = Math.max(1, Math.floor(options.sampleEvery ?? 25));
-  let state = createInitialState(balance, options.seed);
+  let state = createInitialState(balance, options.seed, options.initialUpgradeLevels);
   state.role = options.role ?? 'observer';
   state.running = true;
   state.autoFireCoalition = true;
@@ -113,9 +137,18 @@ function percentile(sorted: number[], fraction: number): number {
 
 export function summarizeSimulationBatch(results: SimulationResult[]): SimulationBatchSummary {
   const durations = results.map((result) => result.ticks).sort((a, b) => a - b);
+  const industrialScales = results.map((result) => result.finalState.ledger.industrialScale).sort((a, b) => a - b);
+  const committedUsd = results.map((result) => result.finalState.ledger.totalCommittedUsd).sort((a, b) => a - b);
+  const finalEconomy = results.map((result) => result.finalState.coalition.economy).sort((a, b) => a - b);
+  const finalSupport = results.map((result) => result.finalState.coalition.publicSupport).sort((a, b) => a - b);
   const coalitionWins = results.filter((result) => result.winner === 'coalition').length;
   const regimeWins = results.filter((result) => result.winner === 'regime').length;
   const games = results.length;
+  const winReasons = results.reduce<Record<string, number>>((counts, result) => {
+    const reason = result.winReason || 'Unresolved';
+    counts[reason] = (counts[reason] ?? 0) + 1;
+    return counts;
+  }, {});
 
   return {
     games,
@@ -127,6 +160,11 @@ export function summarizeSimulationBatch(results: SimulationResult[]): Simulatio
     medianTicks: percentile(durations, 0.5),
     p10Ticks: percentile(durations, 0.1),
     p90Ticks: percentile(durations, 0.9),
+    medianIndustrialScale: percentile(industrialScales, 0.5),
+    medianCommittedUsd: percentile(committedUsd, 0.5),
+    winReasons,
+    medianFinalEconomy: percentile(finalEconomy, 0.5),
+    medianFinalSupport: percentile(finalSupport, 0.5),
     results,
   };
 }
