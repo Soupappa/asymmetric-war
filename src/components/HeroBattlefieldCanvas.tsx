@@ -184,6 +184,61 @@ const drawDecoy = (ctx: CanvasRenderingContext2D, point: Point, scale: number) =
   ctx.restore();
 };
 
+const drawJet = (ctx: CanvasRenderingContext2D, point: Point, scale: number, angle: number, bright = false) => {
+  ctx.save();
+  ctx.translate(point.x, point.y);
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  ctx.shadowColor = bright ? '#bceaff' : '#4bbfff';
+  ctx.shadowBlur = bright ? 15 : 7;
+  const metal = bright ? '#eef9ff' : '#86b9d2';
+  quad(ctx, [{ x: 32, y: 0 }, { x: 7, y: -5 }, { x: -24, y: -31 }, { x: -10, y: -4 }, { x: -30, y: -11 }, { x: -23, y: 0 }, { x: -30, y: 11 }, { x: -10, y: 4 }, { x: -24, y: 31 }, { x: 7, y: 5 }], metal, '#d8f4ff');
+  ctx.fillStyle = '#225d83';
+  ctx.fillRect(-10, -3, 28, 6);
+  ctx.fillStyle = '#67d2ff';
+  ctx.fillRect(-28, -2, 8, 4);
+  ctx.restore();
+};
+
+const drawDisintegration = (ctx: CanvasRenderingContext2D, point: Point, progress: number, tick: number) => {
+  const eased = 1 - Math.pow(1 - clamp(progress), 3);
+  const fade = 1 - clamp((progress - .35) / .65);
+  ctx.save();
+  ctx.globalAlpha = fade;
+  const flashRadius = 8 + Math.sin(clamp(progress * 2) * Math.PI) * 25;
+  const flash = ctx.createRadialGradient(point.x, point.y, 0, point.x, point.y, flashRadius);
+  flash.addColorStop(0, 'rgba(255,255,245,.95)');
+  flash.addColorStop(.28, 'rgba(255,220,92,.8)');
+  flash.addColorStop(1, 'rgba(255,98,42,0)');
+  ctx.fillStyle = flash;
+  ctx.beginPath(); ctx.arc(point.x, point.y, flashRadius, 0, Math.PI * 2); ctx.fill();
+
+  for (let i = 0; i < 42; i += 1) {
+    const fromPatriot = i % 2 === 0;
+    const baseAngle = fromPatriot ? -.18 : Math.PI + .12;
+    const spread = (seeded(i * 7 + 2) - .5) * 1.45;
+    const speed = 24 + seeded(i * 13 + 5) * 125;
+    const distance = eased * speed;
+    const x = point.x + Math.cos(baseAngle + spread) * distance;
+    const y = point.y + Math.sin(baseAngle + spread) * distance + eased * eased * (18 + seeded(i) * 38);
+    const length = 3 + seeded(i + 30) * 14;
+    const width = 2 + seeded(i + 60) * 5;
+    ctx.save();
+    ctx.translate(Math.round(x), Math.round(y));
+    ctx.rotate(baseAngle + spread + eased * (seeded(i + 80) - .5) * 5);
+    ctx.fillStyle = fromPatriot
+      ? (i % 6 === 0 ? '#57c8ff' : i % 4 === 0 ? '#5a7682' : '#d9e7e8')
+      : (i % 6 === 1 ? '#e24531' : i % 4 === 1 ? '#6c3028' : '#ddd4bd');
+    ctx.fillRect(-length / 2, -width / 2, length, width);
+    if (i % 7 === 0) {
+      ctx.fillStyle = '#ffcd55';
+      ctx.fillRect(-length - 4 - ((tick / 80) % 3), -1, length, 2);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+};
+
 const drawRegimeBase = (ctx: CanvasRenderingContext2D, point: Point, scale: number, index: number, tick: number) => {
   ctx.save();
   ctx.translate(point.x, point.y);
@@ -233,10 +288,10 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
-  const leftCoast = (v: number) => .3 + Math.sin(v * 10.5) * .022 + Math.sin(v * 26) * .009;
-  const rightCoast = (v: number) => .59 + Math.sin(v * 8.2 + 1.4) * .027 + Math.sin(v * 21) * .012;
-  const cellsX = 30;
-  const cellsY = 20;
+  const leftCoast = (v: number) => .205 + Math.sin(v * 10.5) * .012 + Math.sin(v * 26) * .006;
+  const rightCoast = (v: number) => .29 + Math.sin(v * 8.2 + 1.4) * .018 + Math.sin(v * 21) * .008;
+  const cellsX = 64;
+  const cellsY = 42;
   for (let y = 0; y < cellsY; y += 1) {
     for (let x = 0; x < cellsX; x += 1) {
       const u0 = x / cellsX;
@@ -250,9 +305,9 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
       else if (u < rightCoast((v0 + v1) / 2)) fill = n > .7 ? '#153e4b' : n > .3 ? '#0f303e' : '#0b2533';
       else fill = n > .72 ? '#563624' : n > .34 ? '#402a1d' : '#312118';
       quad(ctx, [map(u0, v0), map(u1, v0), map(u1, v1), map(u0, v1)], fill, 'rgba(160,190,171,.055)');
-      if (n > .83 && (u < .28 || u > .63)) {
+      if (n > .91 && (u < .2 || u > .31)) {
         const p = map(u, v0 + .5 / cellsY);
-        const height = (4 + n * 9) * (.5 + v0);
+        const height = (2 + n * 6) * (.5 + v0);
         ctx.fillStyle = u < .29 ? 'rgba(68,100,70,.34)' : 'rgba(112,67,38,.42)';
         ctx.fillRect(Math.round(p.x - 7), Math.round(p.y - height), 14, height);
       }
@@ -272,8 +327,8 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
   line(ctx, rightCoastline, 'rgba(135,120,76,.5)', 3);
 
   // Gulf glints and tactical grid: the same geography as the playable board, now staged as a diorama.
-  for (let i = 0; i < 28; i += 1) {
-    const u = .33 + seeded(i * 9) * .22;
+  for (let i = 0; i < 36; i += 1) {
+    const u = .215 + seeded(i * 9) * .065;
     const v = seeded(i * 17 + 3);
     const p = map(u, v);
     ctx.fillStyle = `rgba(71,143,164,${.08 + seeded(i * 5) * .16})`;
@@ -287,44 +342,74 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
     const contour: Point[] = [];
     for (let i = 0; i <= 18; i += 1) {
       const v = .08 + i / 21;
-      const u = .045 + band * .034 + Math.sin(v * 13 + band) * .018;
+      const u = .018 + band * .027 + Math.sin(v * 13 + band) * .01;
       contour.push(map(u, v));
     }
     line(ctx, contour, `rgba(94,137,90,${.1 + band * .012})`, 2);
   }
   for (let canyon = 0; canyon < 7; canyon += 1) {
-    const a = map(.64 + seeded(canyon) * .29, .08 + seeded(canyon + 9) * .79);
+    const a = map(.34 + seeded(canyon) * .61, .08 + seeded(canyon + 9) * .79);
     const b = { x: a.x + 35 + seeded(canyon + 18) * 80, y: a.y + 18 + seeded(canyon + 27) * 60 };
     line(ctx, [a, b], 'rgba(111,49,29,.72)', 7);
     line(ctx, [a, b], 'rgba(190,103,58,.26)', 2);
   }
-  const regimeRoad = [map(.91, .2), map(.86, .49), map(.77, .7), map(.7, .88)];
+  const regimeRoad = [map(.92, .2), map(.74, .49), map(.55, .7), map(.36, .88)];
   line(ctx, regimeRoad, 'rgba(191,137,70,.22)', 9);
   line(ctx, regimeRoad, 'rgba(219,171,96,.25)', 2);
-  const coalitionRoad = [map(.09, .18), map(.2, .42), map(.13, .68), map(.22, .88)];
+  const coalitionRoad = [map(.04, .18), map(.17, .42), map(.07, .68), map(.18, .88)];
   line(ctx, coalitionRoad, 'rgba(95,146,133,.2)', 8);
   line(ctx, coalitionRoad, 'rgba(125,186,174,.23)', 2);
 
   const scaleAt = (v: number) => (.6 + v * 1.08) * Math.min(w / 1440, h / 850);
-  const patriots = [[.13, .68], [.2, .42], [.1, .28]];
+  const patriots = [[.045, .76], [.105, .7], [.16, .63], [.065, .54], [.155, .45], [.055, .34], [.14, .23]];
   patriots.forEach(([u, v]) => drawPatriotBattery(ctx, map(u, v), scaleAt(v), tick));
-  drawRadar(ctx, map(.24, .61), scaleAt(.61), tick);
-  drawRadar(ctx, map(.17, .18), scaleAt(.18), tick + 500);
-  drawMinigun(ctx, map(.26, .76), scaleAt(.76), -.45);
-  drawMinigun(ctx, map(.08, .5), scaleAt(.5), -.18);
-  drawMinigun(ctx, map(.25, .27), scaleAt(.27), -.7);
-  [[.77, .7], [.86, .49], [.71, .31], [.91, .2]].forEach(([u, v], index) => drawRegimeBase(ctx, map(u, v), scaleAt(v), index, tick));
-  drawCivilian(ctx, map(.66, .58), scaleAt(.58));
-  drawCivilian(ctx, map(.81, .25), scaleAt(.25));
-  drawDecoy(ctx, map(.92, .61), scaleAt(.61) * .72);
-  drawDecoy(ctx, map(.69, .18), scaleAt(.18) * .72);
+  drawRadar(ctx, map(.18, .79), scaleAt(.79), tick);
+  drawRadar(ctx, map(.12, .58), scaleAt(.58), tick + 300);
+  drawRadar(ctx, map(.07, .18), scaleAt(.18), tick + 500);
+  [[.18,.87], [.04,.64], [.18,.55], [.035,.46], [.175,.36], [.08,.28]].forEach(([u,v], index) => drawMinigun(ctx, map(u,v), scaleAt(v), -.25 - index * .08));
+  [[.58, .73], [.81, .46], [.9, .2]].forEach(([u, v], index) => drawRegimeBase(ctx, map(u, v), scaleAt(v), index, tick));
+  drawCivilian(ctx, map(.39, .6), scaleAt(.6));
+  drawCivilian(ctx, map(.72, .27), scaleAt(.27));
+  drawDecoy(ctx, map(.93, .64), scaleAt(.64) * .72);
+  drawDecoy(ctx, map(.48, .19), scaleAt(.19) * .72);
+
+  // A small coalition footprint behaves like a crowded carrier deck.
+  [[.03,.82],[.08,.84],[.13,.82],[.17,.87],[.045,.68],[.145,.7]].forEach(([u,v], index) => {
+    const p = map(u,v);
+    ctx.fillStyle = index % 2 ? '#1b5271' : '#183c57';
+    ctx.fillRect(p.x - 18, p.y - 10, 36, 20);
+    ctx.strokeStyle = 'rgba(103,207,255,.55)';
+    ctx.strokeRect(p.x - 18, p.y - 10, 36, 20);
+  });
+
+  // The regime looks empty at a glance, yet swarms with low-visibility logistics.
+  for (let i = 0; i < 120; i += 1) {
+    const lane = seeded(i * 5 + 1);
+    const travel = (tick * (.000018 + seeded(i + 60) * .000025) + seeded(i * 11)) % 1;
+    const u = .33 + lane * .62;
+    const v = (travel + seeded(i + 90) * .18) % 1;
+    const p = map(u, v);
+    const alpha = .16 + seeded(i + 20) * .34;
+    ctx.fillStyle = i % 11 === 0 ? `rgba(255,145,66,${alpha + .2})` : `rgba(179,59,37,${alpha})`;
+    ctx.fillRect(Math.round(p.x), Math.round(p.y), i % 11 === 0 ? 3 : 2, 2);
+  }
+
+  // Numerous strike aircraft make the coalition's concentrated power instantly legible.
+  const jetTime = (tick % 9000) / 9000;
+  for (let i = 0; i < 9; i += 1) {
+    const t = (jetTime + i / 9) % 1;
+    const start = map(.04 + (i % 3) * .045, .82 - (i % 4) * .11);
+    const end = map(.62 + (i % 3) * .12, .2 + (i % 5) * .13);
+    const p = { x: mix(start.x, end.x, t), y: mix(start.y, end.y, t) - Math.sin(t * Math.PI) * h * (.08 + (i % 3) * .025) };
+    drawJet(ctx, p, (.24 + t * .11) * Math.min(w / 1400, h / 850), Math.atan2(end.y - start.y, end.x - start.x), i < 3);
+  }
 
   // Faction light, kept below the central title so it reads as land ownership rather than a UI split.
-  const blue = ctx.createRadialGradient(w * .13, h * .64, 0, w * .13, h * .64, w * .32);
-  blue.addColorStop(0, 'rgba(25,130,205,.2)'); blue.addColorStop(1, 'rgba(25,130,205,0)');
+  const blue = ctx.createRadialGradient(w * .09, h * .64, 0, w * .09, h * .64, w * .22);
+  blue.addColorStop(0, 'rgba(44,166,241,.34)'); blue.addColorStop(1, 'rgba(25,130,205,0)');
   ctx.fillStyle = blue; ctx.fillRect(0, 0, w, h);
-  const red = ctx.createRadialGradient(w * .87, h * .64, 0, w * .87, h * .64, w * .32);
-  red.addColorStop(0, 'rgba(199,50,35,.18)'); red.addColorStop(1, 'rgba(199,50,35,0)');
+  const red = ctx.createRadialGradient(w * .72, h * .64, 0, w * .72, h * .64, w * .66);
+  red.addColorStop(0, 'rgba(167,43,29,.23)'); red.addColorStop(1, 'rgba(138,34,24,.025)');
   ctx.fillStyle = red; ctx.fillRect(0, 0, w, h);
 
   if (mode === 'title') {
@@ -379,12 +464,13 @@ export const HeroBattlefieldCanvas: React.FC<HeroBattlefieldCanvasProps> = ({ mo
       if (mode === 'opening') {
         const missileProgress = clamp(elapsed / 5050);
         const source = map(.86, .63);
-        const target = map(.14, .5);
         const intercept = map(.29, .46);
+        const visualScale = Math.min(w / 1350, h / 760);
+        const target = { x: intercept.x + 21 * visualScale, y: intercept.y };
         const mx = mix(source.x, target.x, missileProgress);
         const my = mix(source.y, target.y, missileProgress) - Math.sin(missileProgress * Math.PI) * h * .45;
         const missilePoint = { x: mx, y: my };
-        const missileScale = (.28 + Math.sin(missileProgress * Math.PI) * 1.65) * Math.min(w / 1350, h / 760);
+        const missileScale = (.38 + Math.sin(missileProgress * Math.PI) * 1.65) * visualScale;
         const trails: Point[] = [];
         for (let i = 17; i >= 0; i -= 1) {
           const p = clamp(missileProgress - i * .012);
@@ -401,41 +487,31 @@ export const HeroBattlefieldCanvas: React.FC<HeroBattlefieldCanvasProps> = ({ mo
 
         const patriotProgress = clamp((elapsed - 4200) / 850);
         if (patriotProgress > 0 && patriotProgress < 1) {
-          const patriotStart = map(.13, .68);
-          const px = mix(patriotStart.x, intercept.x, patriotProgress);
-          const py = mix(patriotStart.y, intercept.y, patriotProgress) - Math.sin(patriotProgress * Math.PI) * h * .09;
+          const patriotStart = map(.08, .68);
+          const contactDx = intercept.x - patriotStart.x;
+          const contactDy = intercept.y - patriotStart.y;
+          const contactLength = Math.hypot(contactDx, contactDy) || 1;
+          const patriotEnd = {
+            x: intercept.x - (contactDx / contactLength) * 37 * visualScale,
+            y: intercept.y - (contactDy / contactLength) * 37 * visualScale,
+          };
+          const px = mix(patriotStart.x, patriotEnd.x, patriotProgress);
+          const py = mix(patriotStart.y, patriotEnd.y, patriotProgress) - Math.sin(patriotProgress * Math.PI) * h * .09;
           const pPoint = { x: px, y: py };
           const patriotTrail: Point[] = [];
           for (let i = 13; i >= 0; i -= 1) {
             const p = clamp(patriotProgress - i * .025);
-            patriotTrail.push({ x: mix(patriotStart.x, intercept.x, p), y: mix(patriotStart.y, intercept.y, p) - Math.sin(p * Math.PI) * h * .09 });
+            patriotTrail.push({ x: mix(patriotStart.x, patriotEnd.x, p), y: mix(patriotStart.y, patriotEnd.y, p) - Math.sin(p * Math.PI) * h * .09 });
           }
           line(ctx, patriotTrail, 'rgba(30,119,200,.6)', 9);
           line(ctx, patriotTrail, 'rgba(155,226,255,.95)', 3);
-          const pScale = (.34 + patriotProgress * .34) * Math.min(w / 1350, h / 760);
+          const pScale = (.34 + patriotProgress * .34) * visualScale;
           drawMissile(ctx, pPoint, Math.atan2(intercept.y - patriotStart.y, intercept.x - patriotStart.x), pScale, 'patriot', Math.floor(now / 70));
           drawPixelLabel(ctx, { x: pPoint.x, y: pPoint.y + 55 }, 'COUNTER-ASSET', '6 M $', '1.8 T', '#63c9ff', 1);
         }
 
-        if (elapsed > 4950 && elapsed < 6500) {
-          const burst = clamp((elapsed - 4950) / 700);
-          const radius = 16 + burst * 145;
-          const glow = ctx.createRadialGradient(intercept.x, intercept.y, 0, intercept.x, intercept.y, radius);
-          glow.addColorStop(0, `rgba(255,255,225,${1 - burst * .45})`);
-          glow.addColorStop(.18, `rgba(255,219,73,${.95 - burst * .55})`);
-          glow.addColorStop(.5, `rgba(255,89,31,${.72 - burst * .55})`);
-          glow.addColorStop(1, 'rgba(111,16,8,0)');
-          ctx.fillStyle = glow;
-          ctx.beginPath(); ctx.arc(intercept.x, intercept.y, radius, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = `rgba(255,241,169,${1 - burst})`;
-          ctx.lineWidth = 9;
-          ctx.beginPath(); ctx.arc(intercept.x, intercept.y, radius * 1.25, 0, Math.PI * 2); ctx.stroke();
-          for (let i = 0; i < 25; i += 1) {
-            const angle = seeded(i) * Math.PI * 2;
-            const distance = burst * (45 + seeded(i + 40) * 150);
-            ctx.fillStyle = i % 3 ? '#ef6d2f' : '#ffe06a';
-            ctx.fillRect(intercept.x + Math.cos(angle) * distance, intercept.y + Math.sin(angle) * distance, 4 + i % 4, 4 + i % 3);
-          }
+        if (elapsed >= 5050 && elapsed < 6450) {
+          drawDisintegration(ctx, intercept, (elapsed - 5050) / 1400, now);
         }
       }
 

@@ -11,7 +11,7 @@ interface TitleScreenProps {
 const PixelCrest: React.FC = () => (
   <div className="title-crest" aria-label="Blason de la Coalition et du Régime">
     <div className="title-crest-aura" />
-    <img src="/asymmetric-crest.png" alt="" />
+    <img src="/asymmetric-crest-v2.png" alt="" />
     <span className="title-crest-spark title-crest-spark-one" />
     <span className="title-crest-spark title-crest-spark-two" />
     <span className="title-crest-spark title-crest-spark-three" />
