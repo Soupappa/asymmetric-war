@@ -1,62 +1,64 @@
-import { createInitialState, gameTick } from './src/game/engine';
-import { DEFAULT_BALANCE, mergeBalance, cloneBalance } from './src/game/balance';
-import { runRegimeAI, runCoalitionAI } from './src/game/ai';
+import { cloneBalance, DEFAULT_BALANCE, mergeBalance } from './src/game/balance';
+import { runSimulationBatch } from './src/game/simulation';
+import liveBalance from './src/data/balance.json';
 
-function runScenario(name: string, patch: any, ticks: number = 1000) {
-  const balance = mergeBalance(cloneBalance(DEFAULT_BALANCE), patch);
-  let state = createInitialState(balance);
-  state.role = 'observer';
-  state.autoFireCoalition = true;
-  state.autoFireRegime = true;
-  
-  for (let i = 0; i < ticks; i++) {
-    state.tick++;
-    state = runRegimeAI(state, balance);
-    state = runCoalitionAI(state, balance);
-    state = gameTick(state, balance);
-    if (state.gameOver) {
-       console.log(`[${name}] GAME OVER at tick ${state.tick} - Winner: ${state.winner}`);
-       break;
-    }
-  }
-  
-  console.log(`\n=== SCENARIO: ${name} ===`);
-  const milBases = state.regime.bases.filter(b => b.alive && b.type === 'military').length;
-  console.log(`Ticks Run: ${state.tick}`);
-  console.log(`Winner (if any): ${state.winner || 'None'}`);
-  console.log(`Regime Mil Bases: ${milBases}`);
-  console.log(`Regime Money: $${state.regime.money.toFixed(1)}`);
-  console.log(`Regime Shipping Lvl: ${state.regime.oilShippingLevel}`);
-  console.log(`Coalition Support: ${state.coalition.publicSupport.toFixed(1)}`);
-  console.log(`Coalition Debt: $${state.coalition.debt.toFixed(0)}`);
-  console.log(`Coalition Economy: ${state.coalition.economy.toFixed(1)}`);
+interface ScenarioDefinition {
+  name: string;
+  patch: unknown;
 }
 
-// 1. Hydra => High Regime Expansion
-runScenario('Hydra', {
-  regime: {
-    initial: { baseCost: 25, moneyRegen: 4 },
-    build: { militaryBuildTicks: 4 }
-  }
-});
-
-// 2. Thunderbolt => High Coalition Aggression
-runScenario('Thunderbolt', {
-  coalition: {
-    initial: { strikeProductionTime: 1, strikeAccuracy: 0.7 }
+const scenarios: ScenarioDefinition[] = [
+  {
+    name: 'Baseline',
+    patch: {},
   },
-  simulation: {
-    autoBuy: { strikeOrderDebt: 400 }
-  }
-});
-
-// 3. Attrition => Heavy Economic Stress for Coalition
-runScenario('Attrition', {
-  global: { coalitionPibBase: 300000 },
-  coalition: {
-    economy: { maintenancePerPatriot: 100 }
+  {
+    name: 'Hydra',
+    patch: {
+      regime: {
+        initial: { baseCost: 25, moneyRegen: 4 },
+        build: { militaryBuildTicks: 4 },
+      },
+    },
   },
-  regime: {
-    oilShipping: { baseCost: 10 }
-  }
-});
+  {
+    name: 'Thunderbolt',
+    patch: {
+      coalition: {
+        initial: { strikeProductionTime: 1, strikeAccuracy: 0.7 },
+      },
+      simulation: {
+        autoBuy: { strikeOrderDebt: 400 },
+      },
+    },
+  },
+  {
+    name: 'Attrition',
+    patch: {
+      global: { coalitionPibBase: 300_000 },
+      coalition: {
+        economy: { maintenancePerPatriot: 100 },
+      },
+      regime: {
+        oilShipping: { baseCost: 10 },
+      },
+    },
+  },
+];
+
+const gamesPerScenario = Number(process.env.SIM_GAMES ?? 100);
+const maxTicks = Number(process.env.SIM_TICKS ?? 2_000);
+const seedOffset = Number(process.env.SIM_SEED_OFFSET ?? 1);
+const seeds = Array.from({ length: gamesPerScenario }, (_, index) => seedOffset + index);
+
+for (const scenario of scenarios) {
+  const currentGameBalance = mergeBalance(cloneBalance(DEFAULT_BALANCE), liveBalance);
+  const balance = mergeBalance(currentGameBalance, scenario.patch);
+  const summary = runSimulationBatch(balance, seeds, { maxTicks, sampleEvery: 50 });
+
+  console.log(`\n=== ${scenario.name.toUpperCase()} — ${summary.games} GAMES ===`);
+  console.log(`Coalition: ${(summary.coalitionWinRate * 100).toFixed(1)}% (${summary.coalitionWins})`);
+  console.log(`Regime:    ${(summary.regimeWinRate * 100).toFixed(1)}% (${summary.regimeWins})`);
+  console.log(`Unresolved: ${summary.unresolved}`);
+  console.log(`Duration ticks: p10=${summary.p10Ticks}, median=${summary.medianTicks}, p90=${summary.p90Ticks}`);
+}

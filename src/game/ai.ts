@@ -8,6 +8,7 @@ import {
   buyMinigun, radarLockdown, activateFearBusiness
 } from './engine';
 import { getUpgrades } from './upgrades';
+import { nextRandom } from './rng';
 
 /**
  * PERSISTENT HYDRA REGIME AI (V12)
@@ -34,7 +35,7 @@ export function runRegimeAI(state: GameState, balance: BalanceConfig): GameState
   if (r.money > 250 && milBases.length > 30 && state.tick % 30 === 0) {
     const unburied = milBases.filter(b => b.burialLevel < balance.regime.bury.maxBurialLevel);
     if (unburied.length > 0) {
-      const target = unburied[Math.floor(Math.random() * unburied.length)];
+      const target = unburied[Math.floor(nextRandom(s) * unburied.length)];
       s = buryBase(s, balance, target.id);
     }
   }
@@ -53,7 +54,7 @@ export function runRegimeAI(state: GameState, balance: BalanceConfig): GameState
     const spendable = r.money * 0.6;
     let buildPower = Math.floor(spendable / (s.regime.baseCost + 2));
     for (let i = 0; i < Math.min(buildPower, maxQueue - r.baseBuildQueue.length); i++) {
-      const type = Math.random() < 0.7 ? 'military' : 'fake';
+      const type = nextRandom(s) < 0.7 ? 'military' : 'fake';
       s = regimeBuildBase(s, balance, type);
     }
   }
@@ -176,7 +177,9 @@ export function runCoalitionAI(state: GameState, balance: BalanceConfig): GameSt
     s.coalition.fighterStock.autoBuy = c.fighterStock.stock < 30;
   }
 
-  const researchingCount = Object.values(s.upgrades).filter(u => u.side === 'coalition' && u.researching).length;
+  const researchingCount = Object.entries(s.upgrades)
+    .filter(([id, upgrade]) => id.startsWith('c_') && upgrade.researching)
+    .length;
   const maxConcurrentResearch = 3;
   
   if (researchingCount < maxConcurrentResearch && state.tick % 20 === 0) {
@@ -200,7 +203,7 @@ export function runCoalitionAI(state: GameState, balance: BalanceConfig): GameSt
         if (techUpgrades.length > 0) pool = techUpgrades;
       }
 
-      const target = pool[Math.floor(Math.random() * pool.length)];
+      const target = pool[Math.floor(nextRandom(s) * pool.length)];
       if (target) {
         s = startResearch(s, balance, target.id);
         availableSlots--;

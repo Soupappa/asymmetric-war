@@ -222,6 +222,10 @@ export interface CombatLog {
 
 // === GAME STATE ===
 export interface GameState {
+  /** Initial seed and current deterministic random state. */
+  seed: number;
+  rngState: number;
+  nextBaseId: number;
   tick: number;
   running: boolean;
   speed: number;

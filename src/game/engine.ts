@@ -2,32 +2,35 @@ import { GameState, CombatLog, GamePhase, RegimeBase } from './types';
 import type { BalanceConfig } from './balance';
 import { getUpgrades, getUpgradeCost } from './upgrades';
 import { runRegimeAI, runCoalitionAI } from './ai';
+import { createRuntimeSeed, nextRandom, normalizeSeed } from './rng';
 
-let baseIdCounter = 0;
-function genBaseId(): string { return `base_${baseIdCounter++}`; }
-
-let lastSpawnSector: 'north' | 'south' = 'south';
-
-function createBase(balance: BalanceConfig, type: 'military' | 'civilian' | 'fake' = 'military'): RegimeBase {
+function createBase(
+  balance: BalanceConfig,
+  random: () => number,
+  idNumber: number,
+  type: 'military' | 'civilian' | 'fake' = 'military',
+): RegimeBase {
   const cb = balance.createBase;
-  const sector = lastSpawnSector === 'north' ? 'south' : 'north';
-  lastSpawnSector = sector;
+  const sector = idNumber % 2 === 0 ? 'north' : 'south';
 
   // North: y < 0.5 (scaled by range), South: y >= 0.5
   const yBase = sector === 'north' ? 0.1 : 0.6;
-  const yRand = Math.random() * 0.3;
+  const yRand = random() * 0.3;
 
   return {
-    id: genBaseId(), type, burialLevel: 0,
+    id: `base_${idNumber}`, type, burialLevel: 0,
     scansRequired: type === 'military' ? 0 : type === 'civilian' ? cb.civilianScansRequired : cb.fakeScansRequired,
     scansReceived: 0, revealed: false, revealedType: null, alive: true,
-    x: cb.xMin + Math.random() * cb.xRange, 
+    x: cb.xMin + random() * cb.xRange,
     y: yBase + yRand,
     visibleAfterScan: false, hiddenBase: false, knownToCoalition: false,
   };
 }
 
-export function createInitialState(balance: BalanceConfig): GameState {
+export function createInitialState(balance: BalanceConfig, requestedSeed: number = createRuntimeSeed()): GameState {
+  const seed = normalizeSeed(requestedSeed);
+  const randomState = { rngState: seed };
+  const random = () => nextRandom(randomState);
   const upgrades: Record<string, { level: number; researching: boolean; researchProgress: number; researchTarget: number }> = {};
   const upgradeList = getUpgrades(balance);
   upgradeList.forEach((u) => { upgrades[u.id] = { level: 0, researching: false, researchProgress: 0, researchTarget: u.researchTime }; });
@@ -35,9 +38,12 @@ export function createInitialState(balance: BalanceConfig): GameState {
   const ri = balance.regime.initial;
   const ci = balance.coalition.initial;
   const bases: RegimeBase[] = [];
-  for (let i = 0; i < balance.global.militaryBaseCount; i++) bases.push(createBase(balance, 'military'));
+  for (let i = 0; i < balance.global.militaryBaseCount; i++) bases.push(createBase(balance, random, i, 'military'));
 
   return {
+    seed,
+    rngState: randomState.rngState,
+    nextBaseId: balance.global.militaryBaseCount,
     tick: 0, running: false, speed: 1, role: 'both', phase: 'early',
     regime: {
       money: ri.money, moneyRegen: ri.moneyRegen, oilShippingLevel: 0,
@@ -230,6 +236,7 @@ export const FIGHTER_STRAFE_CHANCE = 0.02;
 export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
   if (prev.gameOver) return prev;
   let state: GameState = JSON.parse(JSON.stringify(prev));
+  const random = () => nextRandom(state);
   state.tick += 1;
 
   // AUTO AI PROCESSING
@@ -288,14 +295,14 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
 
   if ((state.upgrades.r_volunteer_army?.level ?? 0) > 0 && r.fervor > re.volunteerArmyFervorThreshold) {
     const freeRate = (state.upgrades.r_volunteer_army?.level ?? 0) * re.volunteerArmyFreeRatePerLevel;
-    if (Math.random() < freeRate) r.droneStock.stock += 1;
+    if (random() < freeRate) r.droneStock.stock += 1;
   }
 
   const finishedBases: number[] = [];
   for (let i = 0; i < r.baseBuildQueue.length; i++) {
     r.baseBuildQueue[i].timer -= 1;
     if (r.baseBuildQueue[i].timer <= 0) {
-      r.bases.push(createBase(balance, r.baseBuildQueue[i].type)); r.totalBasesBuilt += 1;
+      r.bases.push(createBase(balance, random, state.nextBaseId++, r.baseBuildQueue[i].type)); r.totalBasesBuilt += 1;
       finishedBases.push(i);
     }
   }
@@ -420,10 +427,10 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     // Individualize strikes for visual staggering
     for (let i = 0; i < newlyLaunchedStrikes; i++) {
       // DEFAULT: Target a random point in the regime territory (prevents sticking to home side)
-      let tx = 0.3 + Math.random() * 0.5, ty = 0.1 + Math.random() * 0.8;
+      let tx = 0.3 + random() * 0.5, ty = 0.1 + random() * 0.8;
       
       if (primaryTargets.length > 0) {
-        const b = primaryTargets[Math.floor(Math.random() * primaryTargets.length)];
+        const b = primaryTargets[Math.floor(random() * primaryTargets.length)];
         tx = b.x; ty = b.y;
       }
       
@@ -451,7 +458,7 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
       r.flyingDrones.push({ 
         launched: 1, intercepted: 0, impacts: 0, 
         timer: DRONE_FLIGHT_TIME + Math.floor(i * 0.8),
-        targetX: 0.08, targetY: 0.1 + Math.random() * 0.8
+        targetX: 0.08, targetY: 0.1 + random() * 0.8
       });
     }
   }
@@ -472,7 +479,7 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
       r.flyingMissiles.push({ 
         launched: 1, intercepted: 0, impacts: 0, 
         timer: MISSILE_FLIGHT_TIME + Math.floor(i * 1.2),
-        targetX: 0.08, targetY: 0.1 + Math.random() * 0.8
+        targetX: 0.08, targetY: 0.1 + random() * 0.8
       });
     }
   }
@@ -489,12 +496,12 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     c.flyingFighters = c.flyingFighters || [];
     for (let i = 0; i < newlyLaunchedFighters; i++) {
       c.flyingFighters.push({
-        id: Math.random().toString(36).substr(2, 9),
+        id: Math.floor(random() * 0x1_0000_0000).toString(36),
         state: 'patrol',
         timer: FIGHTER_PATROL_TIME,
         maxTimer: FIGHTER_PATROL_TIME,
-        targetX: 0.6 + Math.random() * 0.3,
-        targetY: 0.1 + Math.random() * 0.8
+        targetX: 0.6 + random() * 0.3,
+        targetY: 0.1 + random() * 0.8
       });
     }
   }
@@ -510,13 +517,13 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
       
       // Damage window: only shoot when progress is > 0.8 (Final approach over targets)
       const progress = 1 - (f.timer / f.maxTimer);
-      if (progress > 0.8 && Math.random() < FIGHTER_STRAFE_CHANCE) {
+      if (progress > 0.8 && random() < FIGHTER_STRAFE_CHANCE) {
         const validTargets = aliveBases.filter(b => b.type === 'fake' || b.burialLevel <= 0);
         if (validTargets.length > 0) {
           const revealed = validTargets.filter(b => b.revealed);
           const target = revealed.length > 0 
-            ? revealed[Math.floor(Math.random() * revealed.length)] 
-            : validTargets[Math.floor(Math.random() * validTargets.length)];
+            ? revealed[Math.floor(random() * revealed.length)]
+            : validTargets[Math.floor(random() * validTargets.length)];
           target.alive = false;
         }
       }
@@ -525,8 +532,8 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
         f.state = 'returning';
         f.timer = FIGHTER_RETURN_TIME;
         f.maxTimer = FIGHTER_RETURN_TIME;
-        f.targetX = 0.05 + Math.random() * 0.1;
-        f.targetY = 0.2 + Math.random() * 0.6;
+        f.targetX = 0.05 + random() * 0.1;
+        f.targetY = 0.2 + random() * 0.6;
       }
     } else if (f.state === 'returning') {
       if (f.timer <= 0) {
@@ -615,7 +622,7 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
             readyPatriot.reloadTimer = currentRechargeTime;
             c.interceptorStock -= 1;
             c.totalPatriotShots += 1;
-            if (Math.random() < interceptorEfficiency) {
+            if (random() < interceptorEfficiency) {
               d.intercepted += 1;
               c.totalDronePatriotKills += 1;
             }
@@ -658,7 +665,7 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
           readyPatriot.reloadTimer = currentRechargeTime;
           c.interceptorStock -= 1;
           c.totalPatriotShots += 1;
-          if (Math.random() < interceptorEfficiency) {
+          if (random() < interceptorEfficiency) {
             updatedGroup.intercepted += 1;
           }
         } else {
@@ -749,7 +756,7 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     for (let i = 0; i < arrivingStrikes; i++) {
       const hitChance = (c.strikeAccuracy * c.intelligenceModifier * carpetBonus) / defMod;
 
-      if (Math.random() < hitChance) {
+      if (random() < hitChance) {
         let pool: RegimeBase[];
         if (c.scanActive) {
           const civilians = aliveBases.filter((b) => b.type === 'civilian' && b.revealed);
@@ -774,7 +781,7 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
         }
 
         if (pool.length > 0) {
-          const target = pool[Math.floor(Math.random() * pool.length)];
+          const target = pool[Math.floor(random() * pool.length)];
           if (target.type === 'fake') {
             fakeBasesHit += 1;
             target.alive = false;
@@ -821,7 +828,7 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
   const nukeTh = balance.phases.nuclearResilienceThreshold;
   if (r.resilience >= nukeTh && !r.nuclearUnlocked && !state.milestones.nuclear_unlocked) {
     r.nuclearUnlocked = true;
-    const nBase = createBase(balance, 'military');
+    const nBase = createBase(balance, random, state.nextBaseId++, 'military');
     nBase.burialLevel = nuke.newBaseBurialLevel;
     nBase.scansRequired = nuke.newBaseScansRequired;
     r.bases.push(nBase);
@@ -867,34 +874,34 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
   if (arrivingDronesLaunched > 0 || arrivingMissilesLaunched > 0 || arrivingStrikes > 0) {
     let satiricalEvent: string | undefined;
 
-    if (civilianHits > 0 && Math.random() < 0.6) {
+    if (civilianHits > 0 && random() < 0.6) {
       const texts = [
         "Precision strike successfully neutralized a local bakery.",
         "Coalition targets verified: 1 hostile hospital destroyed.",
         "Collateral damage? We prefer the term 'unplanned infrastructure remodeling'."
       ];
-      satiricalEvent = texts[Math.floor(Math.random() * texts.length)];
-    } else if (fakeBasesHit > 0 && Math.random() < 0.6) {
+      satiricalEvent = texts[Math.floor(random() * texts.length)];
+    } else if (fakeBasesHit > 0 && random() < 0.6) {
       const texts = [
         "Coalition Command proudly announces the destruction of a plywood decoy.",
         "Millions spent on intel to bomb an inflatable tent.",
         "Target destroyed! Wait... was that cardboard?"
       ];
-      satiricalEvent = texts[Math.floor(Math.random() * texts.length)];
-    } else if (arrivingMissileImpacts > 0 && c.interceptorStock > 0 && Math.random() < 0.4) {
+      satiricalEvent = texts[Math.floor(random() * texts.length)];
+    } else if (arrivingMissileImpacts > 0 && c.interceptorStock > 0 && random() < 0.4) {
       const texts = [
         "A $25k artisanal missile casually bypassed a $30M Patriot radar.",
         "10 Patriots strictly observing as a regime missile hits the deck.",
         "Air Defense system busy performing a software update during the incoming strike."
       ];
-      satiricalEvent = texts[Math.floor(Math.random() * texts.length)];
-    } else if (arrivingDronesIntercepted > 0 && Math.random() < 0.4) {
+      satiricalEvent = texts[Math.floor(random() * texts.length)];
+    } else if (arrivingDronesIntercepted > 0 && random() < 0.4) {
       const texts = [
         "$50,000 of high-caliber ammo used to vaporize a $20 drone.",
         "Coalition economy significantly hurt by shooting down budget plastics.",
         "A triumph! We spent more shooting it than they did building it."
       ];
-      satiricalEvent = texts[Math.floor(Math.random() * texts.length)];
+      satiricalEvent = texts[Math.floor(random() * texts.length)];
     }
 
     const log: CombatLog = {
@@ -993,12 +1000,12 @@ export function launchFighters(state: GameState, balance: BalanceConfig, count: 
   s.coalition.flyingFighters = s.coalition.flyingFighters || [];
   for (let i = 0; i < available; i++) {
     s.coalition.flyingFighters.push({
-      id: Math.random().toString(36).substr(2, 9),
+      id: Math.floor(nextRandom(s) * 0x1_0000_0000).toString(36),
       state: 'patrol',
       timer: FIGHTER_PATROL_TIME,
       maxTimer: FIGHTER_PATROL_TIME,
-      targetX: 0.6 + Math.random() * 0.3,
-      targetY: 0.1 + Math.random() * 0.8
+      targetX: 0.6 + nextRandom(s) * 0.3,
+      targetY: 0.1 + nextRandom(s) * 0.8
     });
   }
   return s;
@@ -1057,7 +1064,7 @@ export function activateScan(state: GameState, balance: BalanceConfig): GameStat
     if (inSector || globalScan) {
       const camoBonus = (s.upgrades.r_camouflage?.level ?? 0) * camoPenalty;
       const revealChance = (1 - camoBonus) * sizeMult;
-      if (Math.random() < revealChance) {
+      if (nextRandom(s) < revealChance) {
         b.revealed = true;
         b.revealedType = b.type;
         b.knownToCoalition = true;
@@ -1115,11 +1122,11 @@ export function buryBaseByLevel(state: GameState, balance: BalanceConfig, target
   const bury = balance.regime.bury;
   const bases = state.regime.bases.filter((b) => b.alive && b.burialLevel === targetLevel - 1);
   if (bases.length === 0) return state;
-  const base = bases[Math.floor(Math.random() * bases.length)];
   const tunnelDiscount = 1 - (state.upgrades.r_tunnel_network?.level ?? 0) * bury.tunnelDiscountPerLevel;
   const cost = (bury.baseCost + (targetLevel - 1) * bury.costPerBurialLevel) * tunnelDiscount;
   if (state.regime.money < cost) return state;
   const s: GameState = JSON.parse(JSON.stringify(state));
+  const base = bases[Math.floor(nextRandom(s) * bases.length)];
   const b = s.regime.bases.find((b2) => b2.id === base.id)!;
   s.regime.money -= cost; s.regime.totalMoneySpent += cost;
   b.burialLevel = targetLevel;
