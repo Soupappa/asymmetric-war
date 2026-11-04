@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { sounds } from '../lib/soundUtils';
 import { HeroBattlefieldCanvas } from './HeroBattlefieldCanvas';
+import { MusicControls } from './MusicControls';
 
 type OpeningPhase = 'launch' | 'climb' | 'flyby' | 'descent' | 'intercept' | 'detonation' | 'handoff';
 
@@ -31,6 +32,7 @@ export const OpeningSequence: React.FC<{ onComplete: () => void }> = ({ onComple
 
   return (
     <div className={`opening-sequence opening-phase-${phase}`}>
+      <MusicControls showTrack className="absolute right-4 top-4 z-30 border border-primary/30 bg-black/75 p-1 shadow-lg" />
       <HeroBattlefieldCanvas mode="opening" phase={phase} />
       <div className="opening-value-total">
         <small>TOTAL CONSUMED</small>

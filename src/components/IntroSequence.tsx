@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { sounds } from '../lib/soundUtils';
+import { MusicControls } from './MusicControls';
 
 interface Dialogue {
   char: 'president' | 'ayatollah';
@@ -59,6 +60,7 @@ const LeadersSequence: React.FC<{ onLaunch: () => void }> = ({ onLaunch }) => {
 
   return (
     <div className="leaders-intro">
+      <MusicControls showTrack className="absolute right-4 top-4 z-30 border border-primary/30 bg-black/75 p-1 shadow-lg" />
       <div className="leaders-grid" />
       <section className="leaders-stage">
         <header className="leaders-header">

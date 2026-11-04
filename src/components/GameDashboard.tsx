@@ -14,12 +14,14 @@ import { loadMergedBalance, saveBalanceToStorage } from '../game/balanceStorage'
 import BalancePanel from './BalancePanel';
 import Battlefield, { BattlefieldHandle } from './Battlefield';
 import { sounds } from '../lib/soundUtils';
+import { music } from '../lib/musicManager';
 import { loadScenarios, getDefaultConfig, Scenario } from '../game/scenarios';
 import { IntroSequence } from './IntroSequence';
 import { OpeningSequence } from './OpeningSequence';
 import { TutorialOverlay } from './TutorialOverlay';
 import { getCoalitionIndustrialProfile, getNextMilestone, getRegimeIndustrialProfile } from '../game/industrial';
 import { TitleScreen } from './TitleScreen';
+import { MusicControls } from './MusicControls';
 
 const formatCompact = (value: number): string => Intl.NumberFormat('en', {
   notation: 'compact',
@@ -259,6 +261,25 @@ export default function GameDashboard() {
   const [selectedScenario, setSelectedScenario] = useState<string | null>(null);
   const [muted, setMuted] = useState(false);
 
+  useEffect(() => {
+    void music.start();
+
+    const unlockMusic = (event: Event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('[data-music-controls]')) return;
+      void music.start();
+      window.removeEventListener('pointerdown', unlockMusic);
+      window.removeEventListener('keydown', unlockMusic);
+    };
+
+    window.addEventListener('pointerdown', unlockMusic);
+    window.addEventListener('keydown', unlockMusic);
+    return () => {
+      window.removeEventListener('pointerdown', unlockMusic);
+      window.removeEventListener('keydown', unlockMusic);
+    };
+  }, []);
+
   const toggleMute = () => {
     const next = !muted;
     setMuted(next);
@@ -267,6 +288,7 @@ export default function GameDashboard() {
 
   const handleStartGame = async (scenarioId: string | null) => {
     sounds.play('click');
+    void music.start();
     const b = await loadMergedBalance();
     const newConfig = await getDefaultConfig(b, scenarioId || undefined);
     const scenario = scenarios.find((candidate) => candidate.id === scenarioId);
@@ -635,12 +657,14 @@ export default function GameDashboard() {
                 }`}>{s}x</button>
             ))}
           </div>
-          <button onClick={toggleMute} 
+          <button onClick={toggleMute}
+            title="Toggle sound effects"
             className={`px-3 py-1 text-xs rounded-sm border font-display tracking-wider transition-colors ${
               muted ? 'border-danger bg-danger/10 text-danger' : 'border-border text-muted-foreground hover:border-primary/30'
             }`}>
-            {muted ? '🔇 MUTE' : '🔊 SOUND'}
+            {muted ? 'SFX OFF' : 'SFX ON'}
           </button>
+          <MusicControls />
           <button onClick={toggleGame}
             className={`px-3 py-1 text-xs rounded-sm border font-display tracking-wider transition-colors ${
               state.running ? 'border-regime bg-regime/10 text-regime' : 'border-success bg-success/10 text-success-foreground'

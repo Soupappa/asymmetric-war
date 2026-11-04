@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Scenario } from '../game/scenarios';
 import { HeroBattlefieldCanvas } from './HeroBattlefieldCanvas';
+import { MusicControls } from './MusicControls';
 
 interface TitleScreenProps {
   scenarios: Scenario[];
@@ -113,6 +114,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ scenarios, onStartSkir
 
   return (
     <main className="title-screen">
+      <MusicControls showTrack className="fixed right-4 top-12 z-20 border border-primary/30 bg-black/75 p-1 shadow-lg" />
       <HeroBattlefieldCanvas mode="title" />
       <figure className="title-doll title-doll-coalition">
         <div className="title-doll-portrait">
