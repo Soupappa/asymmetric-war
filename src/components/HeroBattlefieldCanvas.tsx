@@ -76,25 +76,25 @@ const drawPixelLabel = (ctx: CanvasRenderingContext2D, point: Point, title: stri
   if (alpha <= 0) return;
   ctx.save();
   ctx.globalAlpha = alpha;
-  const w = 138;
-  const h = 52;
+  const w = 196;
+  const h = 70;
   const x = Math.round(point.x - w / 2);
-  const y = Math.round(point.y - h - 28);
+  const y = Math.round(point.y - h - 34);
   ctx.fillStyle = 'rgba(3,8,12,.88)';
   ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
   ctx.strokeRect(x + .5, y + .5, w - 1, h - 1);
   ctx.fillStyle = color;
-  ctx.fillRect(x, y, 5, h);
-  ctx.font = '7px "Press Start 2P", monospace';
-  ctx.fillText(title, x + 13, y + 14);
+  ctx.fillRect(x, y, 7, h);
+  ctx.font = '8px "Press Start 2P", monospace';
+  ctx.fillText(title, x + 17, y + 19);
   ctx.fillStyle = '#f3ead1';
-  ctx.font = 'bold 15px "Rajdhani", monospace';
-  ctx.fillText(price, x + 13, y + 33);
+  ctx.font = 'bold 23px "Rajdhani", monospace';
+  ctx.fillText(price, x + 17, y + 48);
   ctx.fillStyle = '#9ca8a6';
-  ctx.font = '8px "JetBrains Mono", monospace';
-  ctx.fillText(metal, x + 76, y + 32);
+  ctx.font = '10px "JetBrains Mono", monospace';
+  ctx.fillText(metal, x + 132, y + 46);
   ctx.restore();
 };
 
@@ -664,7 +664,7 @@ export const HeroBattlefieldCanvas: React.FC<HeroBattlefieldCanvasProps> = ({ mo
           const nextP = clamp(missileProgress + .004);
           const next = { x: mix(source.x, target.x, nextP), y: mix(source.y, target.y, nextP) - Math.sin(nextP * Math.PI) * h * .45 };
           drawMissile(ctx, missilePoint, Math.atan2(next.y - my, next.x - mx), missileScale, 'regime', Math.floor(now / 70));
-          drawPixelLabel(ctx, { x: missilePoint.x, y: missilePoint.y - 12 * missileScale }, 'INBOUND ASSET', '12 M $', '3.2 T', '#ff6548', clamp(1 - Math.max(0, missileProgress - .86) / .14));
+          drawPixelLabel(ctx, { x: missilePoint.x, y: missilePoint.y - 12 * missileScale }, 'BALLISTIC MISSILE', '95 M $', '22 T', '#ff6548', clamp(1 - Math.max(0, missileProgress - .86) / .14));
         }
 
         const patriotProgress = clamp((elapsed - 4200) / 850);
@@ -689,7 +689,7 @@ export const HeroBattlefieldCanvas: React.FC<HeroBattlefieldCanvasProps> = ({ mo
           line(ctx, patriotTrail, 'rgba(155,226,255,.95)', 3);
           const pScale = (.34 + patriotProgress * .34) * visualScale;
           drawMissile(ctx, pPoint, Math.atan2(intercept.y - patriotStart.y, intercept.x - patriotStart.x), pScale, 'patriot', Math.floor(now / 70));
-          drawPixelLabel(ctx, { x: pPoint.x, y: pPoint.y + 55 }, 'COUNTER-ASSET', '6 M $', '1.8 T', '#63c9ff', 1);
+          drawPixelLabel(ctx, { x: pPoint.x, y: pPoint.y + 55 }, 'PATRIOT INTERCEPTOR', '240 M $', '42 T', '#63c9ff', 1);
         }
 
         if (elapsed >= 5050 && elapsed < 6450) {
