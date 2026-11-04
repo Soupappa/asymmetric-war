@@ -1,0 +1,54 @@
+# Asymmetric Wars — état de reprise
+
+Mise à jour : 4 novembre 2026
+
+## Situation
+
+- Branche active : `feature/exponential-war-machine`.
+- Travail local validé mais **non poussé** à la demande d’Antoine.
+- Dernier commit fonctionnel : `5f1f361 add original soundtrack playlist`.
+- Le jeu reste jouable et le moteur tient les scénarios exponentiels, y compris à vitesse ×10.
+
+## Jalon terminé — boucle exponentielle et passe de présentation
+
+- Croissance de fin de partie produite par les upgrades et leurs interactions, jamais par un déclencheur temporel caché.
+- Télémétrie pédagogique du coût du statu quo : argent, métal, débit de destruction et mouvement stratégique.
+- Scénario avancé **Le Trou Noir** pour pousser la logique du jeu jusqu’à son absurdité économique.
+- UI de jeu compactée sans simplifier les arbres d’upgrades : stockpiles sur une ligne, opérations en grilles, widgets de situation hiérarchisés et contours de camp dynamiques.
+- Prologue missile/interception, briefing des deux dirigeants et nouvel écran titre asymétrique en pixel art pseudo-3D.
+- Blason unifié `HAND FREE VS RESILIENCE`, terrain différencié, poupées géantes, coût de l’escalade animé et modes de jeu repositionnés.
+- Bande-son originale locale : **Space Wars (Nu Club Acid Edit)** ouvre toujours la session, puis lecture aléatoire sans répétition immédiate de **Excessive**, **Over Isolating**, **Over** et **Dark Disco**.
+- Contrôles musique accessibles dans le prologue, l’écran titre, le briefing et le jeu ; `MUSIC ON/OFF` et piste suivante restent indépendants de `SFX ON/OFF`.
+- L’autoplay est tenté dès le prologue puis repris au premier geste utilisateur si le navigateur le bloque.
+
+## Validation
+
+- `npm test` : 11 tests réussis sur 11, dont 3 tests dédiés à l’ordre de la playlist.
+- `npm run build` : réussi.
+- Contrôle navigateur effectué sur le prologue, l’écran titre, le briefing et l’en-tête du jeu.
+- Le passage à la piste suivante et l’indépendance musique/SFX ont été vérifiés en situation.
+
+## Fichiers structurants de cette passe
+
+- `EXPONENTIAL-OVERHAUL.md` — thèse produit et séquence générale.
+- `src/lib/musicManager.ts` — playlist, premier morceau imposé, mélange et persistance on/off.
+- `src/components/MusicControls.tsx` — contrôle musical partagé entre les écrans.
+- `public/music/` — cinq morceaux originaux d’Antoine.
+- `src/components/TitleScreen.tsx` et `src/index.css` — écran titre et composition visuelle.
+
+## Prochaine passe recommandée
+
+1. Construire la **Rookie Campaign** sous forme de missions très courtes.
+2. Masquer les commandes non encore introduites, puis les révéler mission après mission.
+3. Séparer clairement les scénarios qui modifient des paramètres de ceux qui accordent des niveaux/upgrades déjà acquis.
+4. Faire le fine tuning du très haut niveau, en particulier les déluges de missiles devenus presque irrattrapables.
+5. Lancer la boucle de balance : paramètres → simulations sur graines fixes → correction d’une famille → retest identique.
+
+## Reprise locale
+
+```powershell
+cd C:\Users\ANTOINE\projects\asymmetric-war
+npm run dev
+```
+
+Ne pas pousser la branche avant validation explicite d’Antoine.
