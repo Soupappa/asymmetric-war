@@ -867,13 +867,13 @@
 .title-crest {
   position: relative;
   width: clamp(155px, 21vh, 225px);
+  height: clamp(155px, 21vh, 225px);
   margin-top: clamp(20px, 2.4vh, 28px);
   filter: drop-shadow(-20px 15px 28px rgba(30,136,222,.22)) drop-shadow(20px 15px 28px rgba(218,42,34,.2));
   animation: title-crest-arrive 1s cubic-bezier(.13,.86,.25,1.12) both, title-crest-float 4.2s 1s ease-in-out infinite;
 }
 
-.title-crest-shield { position: relative; z-index: 2; display: block; width: 100%; aspect-ratio: 1 / 1; object-fit: contain; image-rendering: pixelated; }
-.title-crest-motto { position:absolute;z-index:5;left:50%;top:-61px;width:clamp(320px,245%,470px);max-width:none;height:auto;transform:translateX(-50%);object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 5px 0 rgba(0,0,0,.58)) drop-shadow(0 0 12px rgba(214,185,86,.2));pointer-events:none; }
+.title-crest-emblem { position:absolute;z-index:5;left:50%;top:clamp(-62px,-8vh,-48px);width:clamp(315px,46vh,410px);max-width:none;height:auto;transform:translateX(-50%);object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 6px 0 rgba(0,0,0,.58)) drop-shadow(0 0 14px rgba(214,185,86,.22));pointer-events:none; }
 .title-crest-aura { position: absolute; inset: 15% -40% -4%; background: conic-gradient(from 0deg, transparent, rgba(40,147,226,.15), transparent, rgba(232,55,44,.14), transparent); filter: blur(18px); animation: title-aura-spin 12s linear infinite; }
 .title-crest-spark { position: absolute; z-index: 3; width: 5px; height: 5px; background: #f6d972; box-shadow: 0 0 10px #f6d972; animation: title-spark 2.5s steps(5,end) infinite; }
 .title-crest-spark-one { top: 19%; left: 5%; }
@@ -1249,9 +1249,9 @@
   .title-mode { min-height:58px; }
   .title-cost-grid{grid-template-columns:1fr .8fr 1fr;min-height:58px}.title-cost-total>strong{font-size:15px}.title-cost-faction>header b{display:none}.title-cost-faction small{font-size:4px}.title-cost-faction strong{font-size:8px}
   .title-footer span:last-child { display:none; }
-  .title-crest { width:142px; }
+  .title-crest { width:142px;height:142px; }
   .title-menu-block { transform:translateY(0); }
-  .title-crest-wing { width:46%; }.title-crest-motto{top:-52px;width:310px}.title-doll{min-width:0;bottom:38%;width:42vw;height:38vh}.title-doll-coalition{left:-2vw}.title-doll-regime{right:-2vw}.title-doll figcaption{display:none}
+  .title-crest-wing { width:46%; }.title-crest-emblem{top:-48px;width:300px}.title-doll{min-width:0;bottom:38%;width:42vw;height:38vh}.title-doll-coalition{left:-2vw}.title-doll-regime{right:-2vw}.title-doll figcaption{display:none}
   .opening-missile { width:190px; }.opening-caption{bottom:10%;width:84%;line-height:1.5}.opening-altitude{display:none}.opening-target{transform:translate(-50%,-50%) rotate(7deg) scale(.72)}
   .intro-missile { transform:translate(-38%,-50%) rotate(-8deg) scale(.72); }
   .intro-board-body { grid-template-columns:.7fr 2fr .7fr; }
