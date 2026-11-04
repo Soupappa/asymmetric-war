@@ -6,7 +6,7 @@ Mise à jour : 4 novembre 2026
 
 - Branche active : `feature/exponential-war-machine`.
 - Travail local validé mais **non poussé** à la demande d’Antoine.
-- Dernier commit fonctionnel : `5f1f361 add original soundtrack playlist`.
+- Dernier jalon fonctionnel : playlist originale et lecteur musical unique, stable lors des rechargements à chaud.
 - Le jeu reste jouable et le moteur tient les scénarios exponentiels, y compris à vitesse ×10.
 
 ## Jalon terminé — boucle exponentielle et passe de présentation
@@ -27,11 +27,12 @@ Mise à jour : 4 novembre 2026
 - `npm run build` : réussi.
 - Contrôle navigateur effectué sur le prologue, l’écran titre, le briefing et l’en-tête du jeu.
 - Le passage à la piste suivante et l’indépendance musique/SFX ont été vérifiés en situation.
+- Le bouton musique pilote un unique élément audio ; arrêt et rechargements successifs vérifiés sans doublon.
 
 ## Fichiers structurants de cette passe
 
 - `EXPONENTIAL-OVERHAUL.md` — thèse produit et séquence générale.
-- `src/lib/musicManager.ts` — playlist, premier morceau imposé, mélange et persistance on/off.
+- `src/lib/musicManager.ts` — playlist, premier morceau imposé, mélange, persistance on/off et protection anti-doublon.
 - `src/components/MusicControls.tsx` — contrôle musical partagé entre les écrans.
 - `public/music/` — cinq morceaux originaux d’Antoine.
 - `src/components/TitleScreen.tsx` et `src/index.css` — écran titre et composition visuelle.

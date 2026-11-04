@@ -24,6 +24,7 @@ export const MUSIC_TRACKS: MusicTrack[] = [
 ];
 
 const MUSIC_ENABLED_KEY = 'asymmetric-war.music-enabled';
+export const MUSIC_AUDIO_ELEMENT_ID = 'asymmetric-war-music-player';
 const RANDOM_TRACK_INDICES = MUSIC_TRACKS.slice(1).map((_, index) => index + 1);
 
 export const buildRandomMusicCycle = (
@@ -44,6 +45,7 @@ export const buildRandomMusicCycle = (
 
 class MusicManager {
   private audio: HTMLAudioElement | null = null;
+  private playRequest: Promise<void> | null = null;
   private currentIndex = 0;
   private randomCycle: number[] = [];
   private listeners = new Set<(snapshot: MusicSnapshot) => void>();
@@ -120,8 +122,19 @@ class MusicManager {
   };
 
   private ensureAudio() {
-    if (this.audio || typeof Audio === 'undefined') return;
-    this.audio = new Audio();
+    if (this.audio || typeof document === 'undefined') return;
+
+    const existing = document.getElementById(MUSIC_AUDIO_ELEMENT_ID);
+    if (existing instanceof HTMLAudioElement) {
+      this.audio = existing;
+    } else {
+      this.audio = document.createElement('audio');
+      this.audio.id = MUSIC_AUDIO_ELEMENT_ID;
+      this.audio.hidden = true;
+      this.audio.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(this.audio);
+    }
+
     this.audio.preload = 'metadata';
     this.audio.volume = 0.32;
     this.audio.addEventListener('ended', () => { void this.next(); });
@@ -139,6 +152,7 @@ class MusicManager {
     this.ensureAudio();
     if (!this.audio) return;
     this.audio.src = MUSIC_TRACKS[this.currentIndex].src;
+    this.audio.dataset.trackIndex = String(this.currentIndex);
     this.audio.load();
   }
 
@@ -146,12 +160,20 @@ class MusicManager {
     this.ensureAudio();
     if (!this.audio) return;
     if (!this.audio.src) this.loadCurrentTrack();
-    try {
-      await this.audio.play();
-    } catch {
-      // A later user interaction with MUSIC ON will retry if autoplay was blocked.
-      this.playing = false;
+    if (!this.audio.paused) {
+      this.playing = true;
+      return;
     }
+    if (this.playRequest) return this.playRequest;
+
+    this.playRequest = this.audio.play()
+      .then(() => { this.playing = true; })
+      .catch(() => {
+        // A later user interaction with MUSIC ON will retry if autoplay was blocked.
+        this.playing = false;
+      })
+      .finally(() => { this.playRequest = null; });
+    return this.playRequest;
   }
 
   private persistEnabled() {
@@ -169,4 +191,12 @@ class MusicManager {
   }
 }
 
-export const music = new MusicManager();
+declare global {
+  interface Window {
+    __asymmetricWarMusicManager?: MusicManager;
+  }
+}
+
+export const music = typeof window === 'undefined'
+  ? new MusicManager()
+  : (window.__asymmetricWarMusicManager ??= new MusicManager());
