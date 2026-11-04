@@ -27,11 +27,23 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ scenarios, onStartSkir
     <main className="title-screen">
       <HeroBattlefieldCanvas mode="title" />
       <figure className="title-doll title-doll-coalition">
-        <div><img src="/commander-doll.png" alt="The Commander" /></div>
+        <div className="title-doll-portrait">
+          <img src="/commander-doll.png" alt="The Commander" />
+          <div className="title-doll-fx title-doll-lightning" aria-hidden="true">
+            <span><i /><i /><i /></span>
+            <span><i /><i /><i /></span>
+            <span><i /><i /><i /></span>
+          </div>
+        </div>
         <figcaption><span>COALITION</span><b>THE COMMANDER</b></figcaption>
       </figure>
       <figure className="title-doll title-doll-regime">
-        <div><img src="/supreme-doll.png" alt="The Supreme" /></div>
+        <div className="title-doll-portrait">
+          <img src="/supreme-doll.png" alt="The Supreme" />
+          <div className="title-doll-fx title-doll-fire" aria-hidden="true">
+            <span /><span /><span /><span /><span /><span /><span />
+          </div>
+        </div>
         <figcaption><span>REGIME</span><b>THE SUPREME</b></figcaption>
       </figure>
       <section className="title-stage" aria-labelledby="game-title">

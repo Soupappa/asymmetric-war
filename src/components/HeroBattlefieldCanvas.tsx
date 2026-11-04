@@ -15,11 +15,12 @@ const seeded = (index: number) => {
   const value = Math.sin(index * 127.1 + 311.7) * 43758.5453;
   return value - Math.floor(value);
 };
+const px = (value: number) => Math.round(value);
 
 const quad = (ctx: CanvasRenderingContext2D, points: Point[], fill: string, stroke?: string) => {
   ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+  ctx.moveTo(px(points[0].x), px(points[0].y));
+  points.slice(1).forEach((point) => ctx.lineTo(px(point.x), px(point.y)));
   ctx.closePath();
   ctx.fillStyle = fill;
   ctx.fill();
@@ -32,11 +33,43 @@ const quad = (ctx: CanvasRenderingContext2D, points: Point[], fill: string, stro
 
 const line = (ctx: CanvasRenderingContext2D, points: Point[], color: string, width = 1) => {
   ctx.beginPath();
-  ctx.moveTo(points[0].x, points[0].y);
-  points.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+  ctx.moveTo(px(points[0].x), px(points[0].y));
+  points.slice(1).forEach((point) => ctx.lineTo(px(point.x), px(point.y)));
   ctx.strokeStyle = color;
-  ctx.lineWidth = width;
+  ctx.lineWidth = Math.max(1, px(width));
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
   ctx.stroke();
+};
+
+const pixelTrail = (ctx: CanvasRenderingContext2D, points: Point[], dark: string, light: string, size = 4) => {
+  for (let p = 0; p < points.length - 1; p += 1) {
+    const a = points[p];
+    const b = points[p + 1];
+    const distance = Math.hypot(b.x - a.x, b.y - a.y);
+    const steps = Math.max(1, Math.ceil(distance / (size * 1.35)));
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const x = px(mix(a.x, b.x, t));
+      const y = px(mix(a.y, b.y, t));
+      ctx.fillStyle = dark;
+      ctx.fillRect(x - size, y - Math.ceil(size / 2), size * 2, size);
+      if ((i + p) % 3 !== 1) {
+        ctx.fillStyle = light;
+        ctx.fillRect(x - size + 1, y - Math.ceil(size / 2), size, 1);
+      }
+    }
+  }
+};
+
+const isoBlock = (ctx: CanvasRenderingContext2D, x: number, y: number, width: number, depth: number, height: number, top: string, left: string, right: string) => {
+  const topPoint = { x, y: y - height };
+  const west = { x: x - width, y: y - height + depth };
+  const south = { x, y: y - height + depth * 2 };
+  const east = { x: x + width, y: y - height + depth };
+  quad(ctx, [topPoint, west, south, east], top);
+  quad(ctx, [west, { x: west.x, y: west.y + height }, { x: south.x, y: south.y + height }, south], left);
+  quad(ctx, [south, { x: south.x, y: south.y + height }, { x: east.x, y: east.y + height }, east], right);
 };
 
 const drawPixelLabel = (ctx: CanvasRenderingContext2D, point: Point, title: string, price: string, metal: string, color: string, alpha = 1) => {
@@ -70,9 +103,6 @@ const drawMissile = (ctx: CanvasRenderingContext2D, point: Point, angle: number,
   ctx.translate(Math.round(point.x), Math.round(point.y));
   ctx.rotate(angle);
   ctx.scale(scale, scale);
-  ctx.shadowColor = 'rgba(0,0,0,.8)';
-  ctx.shadowBlur = 8;
-  ctx.shadowOffsetY = 9;
 
   const isPatriot = kind === 'patriot';
   const body = isPatriot ? '#d7e2e5' : '#ddd7c4';
@@ -81,12 +111,9 @@ const drawMissile = (ctx: CanvasRenderingContext2D, point: Point, angle: number,
   const flame = isPatriot ? '#66c7ff' : '#ff6933';
 
   ctx.fillStyle = flame;
-  ctx.shadowColor = flame;
-  ctx.shadowBlur = 15;
   const flicker = 24 + (flameTick % 3) * 5;
   quad(ctx, [{ x: -54 - flicker, y: 0 }, { x: -49, y: -7 }, { x: -49, y: 7 }], flame);
   quad(ctx, [{ x: -65 - flicker, y: 0 }, { x: -49, y: -3 }, { x: -49, y: 3 }], '#fff7bb');
-  ctx.shadowBlur = 0;
 
   quad(ctx, [{ x: 55, y: 0 }, { x: 40, y: -11 }, { x: 40, y: 11 }], '#f2efe1');
   ctx.fillStyle = body;
@@ -107,96 +134,109 @@ const drawMissile = (ctx: CanvasRenderingContext2D, point: Point, angle: number,
 
 const drawPatriotBattery = (ctx: CanvasRenderingContext2D, point: Point, scale: number, tick: number) => {
   ctx.save();
-  ctx.translate(point.x, point.y);
+  ctx.translate(px(point.x), px(point.y));
   ctx.scale(scale, scale);
-  ctx.shadowColor = '#258dce';
-  ctx.shadowBlur = 14;
-  ctx.fillStyle = '#173c55';
-  ctx.fillRect(-30, -8, 60, 20);
-  ctx.fillStyle = '#1f587c';
-  ctx.fillRect(-36, 8, 72, 11);
-  ctx.fillStyle = '#10212b';
-  for (let i = 0; i < 4; i += 1) ctx.fillRect(-30 + i * 17, 19, 12, 7);
+  quad(ctx, [{ x: -40, y: 17 }, { x: 0, y: 31 }, { x: 40, y: 17 }, { x: 0, y: 4 }], '#07151e');
+  isoBlock(ctx, 0, 4, 31, 10, 13, '#2d7395', '#12394f', '#0b2738');
+  ctx.fillStyle = '#09141a';
+  [-25, -8, 12, 29].forEach((x) => ctx.fillRect(x, 17, 11, 7));
+  ctx.fillStyle = '#86d8f5';
+  ctx.fillRect(-25, -8, 8, 3);
+  ctx.fillRect(18, -5, 7, 3);
   ctx.save();
-  ctx.rotate(-.22);
-  ctx.fillStyle = '#51656b';
-  ctx.fillRect(-24, -29, 48, 22);
-  ctx.strokeStyle = '#9ab1b5';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(-24, -29, 48, 22);
-  ctx.fillStyle = '#24343a';
-  for (let x = -19; x <= 15; x += 11) {
-    ctx.fillRect(x, -25, 7, 6);
-    ctx.fillRect(x, -16, 7, 6);
+  ctx.translate(1, -8);
+  ctx.rotate(-.23);
+  quad(ctx, [{ x: -27, y: -18 }, { x: 23, y: -18 }, { x: 29, y: 1 }, { x: -21, y: 1 }], '#718891');
+  quad(ctx, [{ x: -21, y: 1 }, { x: 29, y: 1 }, { x: 24, y: 7 }, { x: -26, y: 7 }], '#344a55');
+  for (let row = 0; row < 2; row += 1) {
+    for (let column = 0; column < 4; column += 1) {
+      const x = -20 + column * 12;
+      const y = -14 + row * 9;
+      ctx.fillStyle = '#17262d';
+      ctx.fillRect(x, y, 8, 6);
+      ctx.fillStyle = '#b7d4d8';
+      ctx.fillRect(x + 1, y + 1, 5, 1);
+    }
   }
   ctx.restore();
-  ctx.strokeStyle = `rgba(82,190,255,${.35 + Math.sin(tick * .002) * .14})`;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(0, 0, 45, -2.8, -.4);
-  ctx.stroke();
+  const blink = Math.floor(tick / 260) % 2 === 0;
+  ctx.fillStyle = blink ? '#b9f3ff' : '#277da8';
+  ctx.fillRect(33, 7, 3, 3);
+  ctx.fillStyle = 'rgba(59,182,242,.22)';
+  for (let i = 0; i < 4; i += 1) ctx.fillRect(-48 + i * 27, 30 - i * 4, 12, 2);
   ctx.restore();
 };
 
 const drawRadar = (ctx: CanvasRenderingContext2D, point: Point, scale: number, tick: number) => {
   ctx.save();
-  ctx.translate(point.x, point.y);
+  ctx.translate(px(point.x), px(point.y));
   ctx.scale(scale, scale);
-  ctx.fillStyle = '#133a43';
-  ctx.fillRect(-14, 6, 28, 10);
-  ctx.fillRect(-4, -8, 8, 18);
-  ctx.rotate(Math.sin(tick * .0007) * .25 - .35);
-  ctx.strokeStyle = '#64cad5';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(0, -8, 19, Math.PI * .1, Math.PI * .9);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(0, -8); ctx.lineTo(0, -24); ctx.stroke();
+  isoBlock(ctx, 0, 7, 16, 6, 8, '#285f6c', '#123442', '#0c2631');
+  ctx.fillStyle = '#183f4c';
+  ctx.fillRect(-4, -10, 8, 16);
+  ctx.save();
+  ctx.translate(0, -10);
+  ctx.rotate(Math.sin(tick * .0007) * .32 - .25);
+  quad(ctx, [{ x: -22, y: -17 }, { x: 19, y: -10 }, { x: 8, y: 2 }, { x: -10, y: -3 }], '#4a91a1', '#8fe8ef');
+  quad(ctx, [{ x: -14, y: -12 }, { x: 14, y: -8 }, { x: 6, y: -3 }, { x: -8, y: -6 }], '#173b48');
+  ctx.fillStyle = '#bdfbff';
+  ctx.fillRect(-2, -18, 3, 18);
+  ctx.restore();
+  ctx.fillStyle = Math.floor(tick / 180) % 2 ? '#63e6ee' : '#1a6979';
+  ctx.fillRect(9, 3, 3, 3);
   ctx.restore();
 };
 
 const drawMinigun = (ctx: CanvasRenderingContext2D, point: Point, scale: number, angle: number) => {
   ctx.save();
-  ctx.translate(point.x, point.y);
+  ctx.translate(px(point.x), px(point.y));
   ctx.scale(scale, scale);
-  ctx.fillStyle = '#6e4c1f';
-  ctx.beginPath(); ctx.ellipse(0, 7, 17, 9, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#d6a346';
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(0, 5, 10, 0, Math.PI * 2); ctx.stroke();
+  quad(ctx, [{ x: -20, y: 8 }, { x: 0, y: 16 }, { x: 20, y: 8 }, { x: 0, y: 0 }], '#34260f');
+  isoBlock(ctx, 0, 3, 12, 5, 8, '#b88630', '#69471a', '#3d2b16');
   ctx.rotate(angle);
-  ctx.fillStyle = '#dfb256';
-  ctx.fillRect(-2, -4, 25, 5);
+  ctx.fillStyle = '#e2b552';
+  ctx.fillRect(-2, -5, 31, 3);
+  ctx.fillRect(-2, 1, 31, 3);
+  ctx.fillStyle = '#785421';
+  ctx.fillRect(7, -7, 8, 13);
   ctx.fillStyle = '#fff0a6';
-  ctx.fillRect(20, -4, 8, 2);
+  ctx.fillRect(27, -5, 8, 3);
+  ctx.fillRect(27, 1, 8, 3);
   ctx.restore();
 };
 
 const drawDecoy = (ctx: CanvasRenderingContext2D, point: Point, scale: number) => {
   ctx.save();
-  ctx.translate(point.x, point.y);
+  ctx.translate(px(point.x), px(point.y));
   ctx.scale(scale, scale);
-  quad(ctx, [{ x: 0, y: -18 }, { x: 18, y: 0 }, { x: 0, y: 18 }, { x: -18, y: 0 }], '#7e641d', '#f1ce55');
-  ctx.fillStyle = '#e0b83a';
-  ctx.fillRect(-3, -12, 6, 24);
-  ctx.fillRect(-12, -3, 24, 6);
+  quad(ctx, [{ x: 0, y: -18 }, { x: 20, y: 0 }, { x: 0, y: 18 }, { x: -20, y: 0 }], '#493716');
+  quad(ctx, [{ x: 0, y: -13 }, { x: 14, y: 0 }, { x: 0, y: 12 }, { x: -14, y: 0 }], '#c99b2b');
+  ctx.fillStyle = '#f2d25a';
+  ctx.fillRect(-3, -10, 6, 19);
+  ctx.fillRect(-10, -3, 20, 6);
+  ctx.fillStyle = '#51330f';
+  ctx.fillRect(-2, -2, 4, 4);
   ctx.restore();
 };
 
 const drawJet = (ctx: CanvasRenderingContext2D, point: Point, scale: number, angle: number, bright = false) => {
   ctx.save();
-  ctx.translate(point.x, point.y);
+  ctx.translate(px(point.x), px(point.y));
   ctx.rotate(angle);
   ctx.scale(scale, scale);
-  ctx.shadowColor = bright ? '#bceaff' : '#4bbfff';
-  ctx.shadowBlur = bright ? 15 : 7;
-  const metal = bright ? '#eef9ff' : '#86b9d2';
-  quad(ctx, [{ x: 32, y: 0 }, { x: 7, y: -5 }, { x: -24, y: -31 }, { x: -10, y: -4 }, { x: -30, y: -11 }, { x: -23, y: 0 }, { x: -30, y: 11 }, { x: -10, y: 4 }, { x: -24, y: 31 }, { x: 7, y: 5 }], metal, '#d8f4ff');
-  ctx.fillStyle = '#225d83';
-  ctx.fillRect(-10, -3, 28, 6);
-  ctx.fillStyle = '#67d2ff';
-  ctx.fillRect(-28, -2, 8, 4);
+  const outline = [{ x: 35, y: 0 }, { x: 8, y: -7 }, { x: -25, y: -33 }, { x: -12, y: -6 }, { x: -34, y: -13 }, { x: -27, y: 0 }, { x: -34, y: 13 }, { x: -12, y: 6 }, { x: -25, y: 33 }, { x: 8, y: 7 }];
+  quad(ctx, outline, '#0b2638');
+  const metal = bright ? '#e8f7f8' : '#78aac1';
+  quad(ctx, [{ x: 31, y: 0 }, { x: 6, y: -4 }, { x: -20, y: -26 }, { x: -8, y: -4 }, { x: -28, y: -9 }, { x: -21, y: 0 }, { x: -28, y: 9 }, { x: -8, y: 4 }, { x: -20, y: 26 }, { x: 6, y: 4 }], metal);
+  quad(ctx, [{ x: 28, y: -1 }, { x: -18, y: -2 }, { x: -10, y: -10 }, { x: 8, y: -4 }], '#d9eff3');
+  quad(ctx, [{ x: 26, y: 1 }, { x: -18, y: 2 }, { x: -8, y: 5 }, { x: 8, y: 4 }], '#315f7a');
+  ctx.fillStyle = '#102e45';
+  ctx.fillRect(3, -4, 11, 4);
+  ctx.fillStyle = '#62c9ed';
+  ctx.fillRect(5, -3, 6, 2);
+  ctx.fillStyle = bright ? '#c7f4ff' : '#328fbd';
+  ctx.fillRect(-30, -6, 7, 3);
+  ctx.fillRect(-30, 3, 7, 3);
   ctx.restore();
 };
 
@@ -241,32 +281,90 @@ const drawDisintegration = (ctx: CanvasRenderingContext2D, point: Point, progres
 
 const drawRegimeBase = (ctx: CanvasRenderingContext2D, point: Point, scale: number, index: number, tick: number) => {
   ctx.save();
-  ctx.translate(point.x, point.y);
+  ctx.translate(px(point.x), px(point.y));
   ctx.scale(scale, scale);
-  const pulse = .55 + Math.sin(tick * .002 + index) * .18;
-  ctx.strokeStyle = `rgba(232,74,48,${pulse})`;
-  ctx.setLineDash([4, 5]);
-  ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.ellipse(0, 4, 36, 18, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.beginPath(); ctx.ellipse(0, 4, 48, 25, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.setLineDash([]);
-  quad(ctx, [{ x: -25, y: 7 }, { x: 0, y: -9 }, { x: 25, y: 7 }, { x: 0, y: 23 }], '#581a17', '#ef5c43');
-  quad(ctx, [{ x: -15, y: 4 }, { x: 0, y: -6 }, { x: 15, y: 4 }, { x: 0, y: 14 }], '#9f2b21');
-  ctx.fillStyle = '#ff8b4d';
-  ctx.fillRect(-3, -18, 6, 19);
-  quad(ctx, [{ x: 0, y: -28 }, { x: -5, y: -18 }, { x: 5, y: -18 }], '#e8d8b5');
+  quad(ctx, [{ x: -44, y: 13 }, { x: 0, y: 31 }, { x: 44, y: 13 }, { x: 0, y: -5 }], '#26100d');
+  isoBlock(ctx, 0, 5, 28, 11, 15, '#7d291d', '#4a1814', '#35100f');
+  isoBlock(ctx, -18, -5, 10, 5, 18, '#9d3824', '#561914', '#3f1210');
+  isoBlock(ctx, 16, -2, 8, 4, 12, '#8a2d20', '#4a1713', '#35100f');
+  ctx.fillStyle = '#1b0b0a';
+  ctx.fillRect(-23, -14, 8, 11);
+  ctx.fillRect(12, -8, 7, 8);
+  ctx.fillStyle = '#e15832';
+  ctx.fillRect(-19, -12, 2, 2);
+  ctx.fillRect(15, -6, 2, 2);
+  isoBlock(ctx, 0, -5, 10, 5, 5, '#a44027', '#5d1d16', '#44130f');
+  ctx.fillStyle = '#1b0b0a';
+  ctx.fillRect(-6, -12, 12, 5);
+  const pulse = Math.floor(tick / 220 + index) % 2 === 0;
+  ctx.fillStyle = pulse ? '#ffb05c' : '#742518';
+  ctx.fillRect(-1, -10, 3, 3);
+  for (let i = 0; i < 12; i += 1) {
+    const angle = (i / 12) * Math.PI * 2;
+    const radius = i % 2 ? 39 : 48;
+    ctx.fillStyle = i % 3 === 0 && pulse ? '#d6482a' : '#612017';
+    ctx.fillRect(px(Math.cos(angle) * radius) - 2, px(Math.sin(angle) * radius * .45) + 8, 4, 2);
+  }
   ctx.restore();
 };
 
 const drawCivilian = (ctx: CanvasRenderingContext2D, point: Point, scale: number) => {
   ctx.save();
-  ctx.translate(point.x, point.y);
+  ctx.translate(px(point.x), px(point.y));
   ctx.scale(scale, scale);
-  ctx.fillStyle = '#315f35';
-  ctx.fillRect(-16, -2, 32, 21);
-  quad(ctx, [{ x: -21, y: -2 }, { x: 0, y: -18 }, { x: 21, y: -2 }], '#51804a', '#76aa68');
-  ctx.fillStyle = '#d5bd70';
-  ctx.fillRect(-4, 7, 8, 12);
+  isoBlock(ctx, 0, 1, 18, 8, 16, '#6e7040', '#3a482d', '#263923');
+  quad(ctx, [{ x: -22, y: -15 }, { x: 0, y: -28 }, { x: 22, y: -15 }, { x: 0, y: -2 }], '#7f7640');
+  quad(ctx, [{ x: 0, y: -28 }, { x: 22, y: -15 }, { x: 18, y: -12 }, { x: 0, y: -23 }], '#a68a48');
+  ctx.fillStyle = '#161b14';
+  ctx.fillRect(-10, -4, 6, 8);
+  ctx.fillRect(5, -1, 5, 6);
+  ctx.fillStyle = '#d3b868';
+  ctx.fillRect(-8, -2, 2, 2);
+  ctx.restore();
+};
+
+const drawTruck = (ctx: CanvasRenderingContext2D, point: Point, scale: number, angle: number, index: number, tick: number) => {
+  ctx.save();
+  ctx.translate(px(point.x), px(point.y));
+  ctx.rotate(angle);
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#130b08';
+  ctx.fillRect(-22, 7, 45, 5);
+  ctx.fillStyle = '#24110c';
+  [-16, 8, 17].forEach((x) => ctx.fillRect(x, 9, 7, 7));
+  ctx.fillStyle = index % 2 ? '#7f3521' : '#6b2b1c';
+  ctx.fillRect(-22, -5, 30, 13);
+  ctx.fillStyle = '#a84a2b';
+  ctx.fillRect(-20, -4, 27, 4);
+  ctx.fillStyle = '#5b261a';
+  ctx.fillRect(8, -10, 15, 18);
+  ctx.fillStyle = '#d47b44';
+  ctx.fillRect(11, -7, 8, 5);
+  ctx.fillStyle = '#f2b56a';
+  ctx.fillRect(20, 1, 4, 3);
+  if (Math.floor(tick / 180 + index) % 2 === 0) {
+    ctx.fillStyle = '#ff5d2e';
+    ctx.fillRect(-22, 1, 3, 3);
+  }
+  ctx.restore();
+};
+
+const drawDrone = (ctx: CanvasRenderingContext2D, point: Point, scale: number, index: number) => {
+  ctx.save();
+  ctx.translate(px(point.x), px(point.y));
+  ctx.scale(scale, scale);
+  ctx.fillStyle = '#1b0b08';
+  ctx.fillRect(-8, -2, 16, 4);
+  ctx.fillRect(-2, -8, 4, 16);
+  ctx.fillStyle = index % 3 === 0 ? '#e55a30' : '#9d3824';
+  ctx.fillRect(-4, -4, 8, 8);
+  ctx.fillStyle = '#ca7850';
+  ctx.fillRect(-11, -6, 5, 2);
+  ctx.fillRect(6, -6, 5, 2);
+  ctx.fillRect(-11, 4, 5, 2);
+  ctx.fillRect(6, 4, 5, 2);
+  ctx.fillStyle = '#ff9b4f';
+  ctx.fillRect(-1, -1, 2, 2);
   ctx.restore();
 };
 
@@ -281,17 +379,23 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
     };
   };
 
-  const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#02070b');
-  sky.addColorStop(.28, '#0a1719');
-  sky.addColorStop(1, '#040708');
-  ctx.fillStyle = sky;
+  ctx.fillStyle = '#020608';
   ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#071013';
+  ctx.fillRect(0, h * .05, w, h * .08);
+  ctx.fillStyle = '#0a1718';
+  ctx.fillRect(0, h * .13, w, h * .1);
+  for (let i = 0; i < 90; i += 1) {
+    const x = px(seeded(i * 5) * w);
+    const y = px(seeded(i * 13 + 4) * horizon * .9);
+    ctx.fillStyle = i % 9 === 0 ? '#4d6b69' : '#1e3436';
+    ctx.fillRect(x, y, i % 9 === 0 ? 2 : 1, 1);
+  }
 
   const leftCoast = (v: number) => .205 + Math.sin(v * 10.5) * .012 + Math.sin(v * 26) * .006;
   const rightCoast = (v: number) => .29 + Math.sin(v * 8.2 + 1.4) * .018 + Math.sin(v * 21) * .008;
-  const cellsX = 64;
-  const cellsY = 42;
+  const cellsX = 72;
+  const cellsY = 48;
   for (let y = 0; y < cellsY; y += 1) {
     for (let x = 0; x < cellsX; x += 1) {
       const u0 = x / cellsX;
@@ -301,15 +405,23 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
       const u = (u0 + u1) / 2;
       const n = seeded(x + y * cellsX);
       let fill = '#162f32';
-      if (u < leftCoast((v0 + v1) / 2)) fill = n > .72 ? '#233f32' : n > .34 ? '#19362d' : '#122a28';
-      else if (u < rightCoast((v0 + v1) / 2)) fill = n > .7 ? '#153e4b' : n > .3 ? '#0f303e' : '#0b2533';
-      else fill = n > .72 ? '#563624' : n > .34 ? '#402a1d' : '#312118';
-      quad(ctx, [map(u0, v0), map(u1, v0), map(u1, v1), map(u0, v1)], fill, 'rgba(160,190,171,.055)');
+      if (u < leftCoast((v0 + v1) / 2)) fill = n > .78 ? '#31523b' : n > .54 ? '#254331' : n > .25 ? '#19362d' : '#102824';
+      else if (u < rightCoast((v0 + v1) / 2)) fill = n > .75 ? '#1c5360' : n > .48 ? '#16404c' : n > .2 ? '#0f303e' : '#092430';
+      else fill = n > .82 ? '#70472c' : n > .58 ? '#593823' : n > .28 ? '#422a1c' : '#2d1d16';
+      const tile = [map(u0, v0), map(u1, v0), map(u1, v1), map(u0, v1)];
+      quad(ctx, tile, fill);
+      if ((x + y) % 3 === 0) {
+        ctx.fillStyle = u < .29 ? 'rgba(115,179,163,.16)' : 'rgba(211,132,67,.13)';
+        const mark = map(u0 + .2 / cellsX, v0 + .25 / cellsY);
+        ctx.fillRect(px(mark.x), px(mark.y), 3 + (x % 3), 1);
+      }
       if (n > .91 && (u < .2 || u > .31)) {
         const p = map(u, v0 + .5 / cellsY);
         const height = (2 + n * 6) * (.5 + v0);
-        ctx.fillStyle = u < .29 ? 'rgba(68,100,70,.34)' : 'rgba(112,67,38,.42)';
-        ctx.fillRect(Math.round(p.x - 7), Math.round(p.y - height), 14, height);
+        ctx.fillStyle = u < .29 ? '#243b2d' : '#4a2b1e';
+        ctx.fillRect(px(p.x - 6), px(p.y - height), 12, px(height));
+        ctx.fillStyle = u < .29 ? '#527154' : '#855135';
+        ctx.fillRect(px(p.x - 6), px(p.y - height), 8, 2);
       }
     }
   }
@@ -337,7 +449,7 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
   for (let y = 0; y <= 8; y += 1) line(ctx, [map(0, y / 8), map(1, y / 8)], 'rgba(203,203,153,.075)');
   for (let x = 0; x <= 12; x += 1) line(ctx, [map(x / 12, 0), map(x / 12, 1)], 'rgba(203,203,153,.055)');
 
-  // Topographic marks, roads and canyons turn the tactical grid into a landscape.
+  // Topographic marks, roads and canyons are plotted as discrete map pixels.
   for (let band = 0; band < 6; band += 1) {
     const contour: Point[] = [];
     for (let i = 0; i <= 18; i += 1) {
@@ -345,20 +457,22 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
       const u = .018 + band * .027 + Math.sin(v * 13 + band) * .01;
       contour.push(map(u, v));
     }
-    line(ctx, contour, `rgba(94,137,90,${.1 + band * .012})`, 2);
+    contour.forEach((point, index) => {
+      if (index % 2 === 0) {
+        ctx.fillStyle = band % 2 ? 'rgba(94,137,90,.2)' : 'rgba(129,159,102,.16)';
+        ctx.fillRect(px(point.x), px(point.y), 5, 2);
+      }
+    });
   }
   for (let canyon = 0; canyon < 7; canyon += 1) {
     const a = map(.34 + seeded(canyon) * .61, .08 + seeded(canyon + 9) * .79);
     const b = { x: a.x + 35 + seeded(canyon + 18) * 80, y: a.y + 18 + seeded(canyon + 27) * 60 };
-    line(ctx, [a, b], 'rgba(111,49,29,.72)', 7);
-    line(ctx, [a, b], 'rgba(190,103,58,.26)', 2);
+    pixelTrail(ctx, [a, b], '#4d2017', '#9b4f31', 4 + canyon % 2);
   }
   const regimeRoad = [map(.92, .2), map(.74, .49), map(.55, .7), map(.36, .88)];
-  line(ctx, regimeRoad, 'rgba(191,137,70,.22)', 9);
-  line(ctx, regimeRoad, 'rgba(219,171,96,.25)', 2);
+  pixelTrail(ctx, regimeRoad, '#4e3320', '#a16e3d', 5);
   const coalitionRoad = [map(.04, .18), map(.17, .42), map(.07, .68), map(.18, .88)];
-  line(ctx, coalitionRoad, 'rgba(95,146,133,.2)', 8);
-  line(ctx, coalitionRoad, 'rgba(125,186,174,.23)', 2);
+  pixelTrail(ctx, coalitionRoad, '#173b38', '#497b70', 4);
 
   const scaleAt = (v: number) => (.6 + v * 1.08) * Math.min(w / 1440, h / 850);
   const patriots = [[.045, .76], [.105, .7], [.16, .63], [.065, .54], [.155, .45], [.055, .34], [.14, .23]];
@@ -373,13 +487,39 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
   drawDecoy(ctx, map(.93, .64), scaleAt(.64) * .72);
   drawDecoy(ctx, map(.48, .19), scaleAt(.19) * .72);
 
+  // Mobile launch columns: the regime's mass is a moving network, not a monument.
+  for (let i = 0; i < 9; i += 1) {
+    const speed = .000018 + seeded(i + 40) * .000018;
+    const travel = (tick * speed + seeded(i * 19 + 7)) % 1;
+    const start = { u: .96 - (i % 3) * .035, v: .12 + (i % 4) * .2 };
+    const end = { u: .39 + (i % 2) * .1, v: .82 - (i % 4) * .17 };
+    const u = mix(start.u, end.u, travel);
+    const v = mix(start.v, end.v, travel);
+    const truckPoint = map(u, v);
+    const next = map(mix(start.u, end.u, clamp(travel + .015)), mix(start.v, end.v, clamp(travel + .015)));
+    drawTruck(ctx, truckPoint, scaleAt(v) * .62, Math.atan2(next.y - truckPoint.y, next.x - truckPoint.x), i, tick);
+
+    const launchCycle = (tick * .00013 + i * .173) % 1;
+    if (launchCycle > .3 && launchCycle < .9) {
+      const lift = (launchCycle - .3) / .6;
+      for (let drone = 0; drone < 3; drone += 1) {
+        const drift = (drone - 1) * (14 + lift * 18) + Math.sin(lift * 8 + drone) * 5;
+        drawDrone(ctx, {
+          x: truckPoint.x + drift + lift * (18 + i % 3 * 5),
+          y: truckPoint.y - 8 - lift * (32 + drone * 9),
+        }, scaleAt(v) * (.42 + lift * .16), i + drone);
+      }
+    }
+  }
+
   // A small coalition footprint behaves like a crowded carrier deck.
   [[.03,.82],[.08,.84],[.13,.82],[.17,.87],[.045,.68],[.145,.7]].forEach(([u,v], index) => {
     const p = map(u,v);
-    ctx.fillStyle = index % 2 ? '#1b5271' : '#183c57';
-    ctx.fillRect(p.x - 18, p.y - 10, 36, 20);
-    ctx.strokeStyle = 'rgba(103,207,255,.55)';
-    ctx.strokeRect(p.x - 18, p.y - 10, 36, 20);
+    isoBlock(ctx, px(p.x), px(p.y), 19, 7, 6, index % 2 ? '#33779a' : '#285e80', '#12374c', '#0a2436');
+    ctx.fillStyle = '#8ddcf3';
+    ctx.fillRect(px(p.x - 8), px(p.y - 5), 12, 2);
+    ctx.fillStyle = '#0b1a23';
+    ctx.fillRect(px(p.x + 3), px(p.y + 3), 8, 3);
   });
 
   // The regime looks empty at a glance, yet swarms with low-visibility logistics.
@@ -404,28 +544,67 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
     drawJet(ctx, p, (.24 + t * .11) * Math.min(w / 1400, h / 850), Math.atan2(end.y - start.y, end.x - start.x), i < 3);
   }
 
-  // Faction light, kept below the central title so it reads as land ownership rather than a UI split.
-  const blue = ctx.createRadialGradient(w * .09, h * .64, 0, w * .09, h * .64, w * .22);
-  blue.addColorStop(0, 'rgba(44,166,241,.34)'); blue.addColorStop(1, 'rgba(25,130,205,0)');
-  ctx.fillStyle = blue; ctx.fillRect(0, 0, w, h);
-  const red = ctx.createRadialGradient(w * .72, h * .64, 0, w * .72, h * .64, w * .66);
-  red.addColorStop(0, 'rgba(167,43,29,.23)'); red.addColorStop(1, 'rgba(138,34,24,.025)');
-  ctx.fillStyle = red; ctx.fillRect(0, 0, w, h);
+  // Faction light is dithered in blocks so it belongs to the pixel map.
+  for (let i = 0; i < 58; i += 1) {
+    const v = seeded(i * 17 + 2);
+    const coalition = i < 22;
+    const u = coalition ? seeded(i * 7) * .2 : .33 + seeded(i * 7) * .64;
+    const p = map(u, v);
+    const size = 4 + Math.floor(seeded(i * 23) * 9);
+    ctx.fillStyle = coalition
+      ? `rgba(44,166,241,${.04 + seeded(i) * .1})`
+      : `rgba(180,48,29,${.025 + seeded(i) * .07})`;
+    ctx.fillRect(px(p.x), px(p.y), size, Math.max(2, Math.floor(size / 3)));
+  }
 
   if (mode === 'title') {
-    // Ambient exchanges keep the title alive without competing with menu legibility.
-    const cycle = (tick % 6200) / 6200;
-    const start = map(.84, .39);
-    const end = map(.19, .34);
-    const p = { x: mix(start.x, end.x, cycle), y: mix(start.y, end.y, cycle) - Math.sin(cycle * Math.PI) * h * .18 };
-    const past: Point[] = [];
-    for (let i = 10; i >= 1; i -= 1) {
-      const q = clamp(cycle - i * .012);
-      past.push({ x: mix(start.x, end.x, q), y: mix(start.y, end.y, q) - Math.sin(q * Math.PI) * h * .18 });
+    // Every title-screen attack is visibly stopped: three interceptors converge
+    // on the inbound missile, touch it, then both assets break into pixels.
+    const cycle = (tick % 6800) / 6800;
+    const inboundStart = map(.9, .31);
+    const contact = map(.34, .4);
+    const inboundT = clamp(cycle / .62);
+    const arcPoint = (start: Point, end: Point, t: number, lift: number): Point => ({
+      x: mix(start.x, end.x, t),
+      y: mix(start.y, end.y, t) - Math.sin(t * Math.PI) * lift,
+    });
+
+    if (cycle < .62) {
+      const inbound = arcPoint(inboundStart, contact, inboundT, h * .19);
+      const inboundTrail: Point[] = [];
+      for (let i = 15; i >= 0; i -= 1) inboundTrail.push(arcPoint(inboundStart, contact, clamp(inboundT - i * .018), h * .19));
+      line(ctx, inboundTrail, '#48140f', 6);
+      line(ctx, inboundTrail, '#e74d2e', 2);
+      const next = arcPoint(inboundStart, contact, clamp(inboundT + .01), h * .19);
+      drawMissile(ctx, inbound, Math.atan2(next.y - inbound.y, next.x - inbound.x), .3 + inboundT * .12, 'regime', Math.floor(tick / 80));
+
+      const interceptorT = clamp((cycle - .24) / .38);
+      if (interceptorT > 0) {
+        const interceptorStarts = [map(.06, .72), map(.14, .78), map(.18, .62)];
+        interceptorStarts.forEach((start, index) => {
+          const lift = h * (.08 + index * .025);
+          const interceptor = arcPoint(start, contact, interceptorT, lift);
+          const trail: Point[] = [];
+          for (let i = 12; i >= 0; i -= 1) trail.push(arcPoint(start, contact, clamp(interceptorT - i * .027), lift));
+          line(ctx, trail, '#0b3d6a', 11 - index * 2);
+          line(ctx, trail, index === 1 ? '#ffffff' : '#6bd7ff', 4 - index * .6);
+          for (let spark = 0; spark < 5; spark += 1) {
+            const sparkPoint = trail[Math.max(0, trail.length - 1 - spark * 2)];
+            ctx.fillStyle = spark % 2 ? '#bff4ff' : '#318dcc';
+            ctx.fillRect(px(sparkPoint.x) - 2, px(sparkPoint.y) - 2, 4, 4);
+          }
+          const next = arcPoint(start, contact, clamp(interceptorT + .015), lift);
+          drawMissile(ctx, interceptor, Math.atan2(next.y - interceptor.y, next.x - interceptor.x), .22 + interceptorT * .15, 'patriot', Math.floor(tick / 70) + index);
+        });
+      }
+    } else if (cycle < .9) {
+      const burst = (cycle - .62) / .28;
+      drawDisintegration(ctx, contact, burst, tick);
+      const flash = Math.max(0, 1 - burst * 1.7);
+      ctx.fillStyle = `rgba(210,247,255,${flash})`;
+      ctx.fillRect(px(contact.x - 28 * flash), px(contact.y - 4), px(56 * flash), 8);
+      ctx.fillRect(px(contact.x - 4), px(contact.y - 28 * flash), 8, px(56 * flash));
     }
-    past.push(p);
-    line(ctx, past, 'rgba(255,92,48,.46)', 3);
-    drawMissile(ctx, p, Math.atan2(end.y - start.y, end.x - start.x), .28 + cycle * .13, 'regime', Math.floor(tick / 80));
   }
 
   return { map };
@@ -447,14 +626,17 @@ export const HeroBattlefieldCanvas: React.FC<HeroBattlefieldCanvasProps> = ({ mo
       if (disposed) return;
       if (startedAt.current === undefined) startedAt.current = now;
       const elapsed = now - startedAt.current;
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.4);
-      const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
-      const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+      // The battlefield is authored on a half-resolution logical framebuffer,
+      // then enlarged by CSS with nearest-neighbour sampling: actual pixels,
+      // not a high-resolution vector scene with a scanline filter.
+      const renderScale = .38;
+      const width = Math.max(1, Math.round(canvas.clientWidth * renderScale));
+      const height = Math.max(1, Math.round(canvas.clientHeight * renderScale));
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width;
         canvas.height = height;
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
       ctx.imageSmoothingEnabled = false;
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
@@ -518,11 +700,15 @@ export const HeroBattlefieldCanvas: React.FC<HeroBattlefieldCanvasProps> = ({ mo
       // Pixel scan and table vignette unify generated sprites with the code-native battlefield.
       ctx.fillStyle = 'rgba(255,255,255,.025)';
       for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1);
-      const vignette = ctx.createRadialGradient(w / 2, h * .52, Math.min(w, h) * .18, w / 2, h * .52, Math.max(w, h) * .68);
-      vignette.addColorStop(0, 'rgba(0,0,0,0)');
-      vignette.addColorStop(1, 'rgba(0,0,0,.76)');
-      ctx.fillStyle = vignette;
-      ctx.fillRect(0, 0, w, h);
+      // Stepped edge falloff keeps the framing graphic without reintroducing smooth gradients.
+      for (let edge = 0; edge < 7; edge += 1) {
+        const inset = edge * 13;
+        ctx.fillStyle = `rgba(0,0,0,${.1 - edge * .011})`;
+        ctx.fillRect(inset, inset, w - inset * 2, 8);
+        ctx.fillRect(inset, h - inset - 8, w - inset * 2, 8);
+        ctx.fillRect(inset, inset, 8, h - inset * 2);
+        ctx.fillRect(w - inset - 8, inset, 8, h - inset * 2);
+      }
       frame = requestAnimationFrame(render);
     };
     frame = requestAnimationFrame(render);
