@@ -560,7 +560,7 @@ const drawTerrain = (ctx: CanvasRenderingContext2D, w: number, h: number, tick: 
   if (mode === 'title') {
     // Every title-screen attack is visibly stopped: three interceptors converge
     // on the inbound missile, touch it, then both assets break into pixels.
-    const cycle = (tick % 6800) / 6800;
+    const cycle = (tick % 3800) / 3800;
     const inboundStart = map(.9, .31);
     const contact = map(.34, .4);
     const inboundT = clamp(cycle / .62);

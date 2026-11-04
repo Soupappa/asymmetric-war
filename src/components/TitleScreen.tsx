@@ -23,11 +23,11 @@ const MISSILE_COST = 300_000;
 const PATRIOT_COST = 2_000_000;
 const DRONE_COST = 20_000;
 const DRONE_INTERCEPT_COST = 250_000;
-const STANDING_BURN_PER_MS = 3_000;
-const TITLE_CYCLE_MS = 6_800;
+const STANDING_BURN_PER_MS = 12_000;
+const TITLE_CYCLE_MS = 3_800;
 const DRONE_CYCLE_MS = 400;
-const MISSILES_PER_WAVE = 8;
-const PATRIOTS_PER_WAVE = 6;
+const MISSILES_PER_WAVE = 12;
+const PATRIOTS_PER_MISSILE = 3;
 const DRONES_PER_COLUMN = 20;
 const DRONES_INTERCEPTED_PER_COLUMN = 18;
 
@@ -52,7 +52,7 @@ const TitleCostLedger: React.FC = () => {
     const completedCycles = Math.floor(elapsed / TITLE_CYCLE_MS);
     const cycleTime = elapsed % TITLE_CYCLE_MS;
     const patriotWaves = completedCycles + (cycleTime >= TITLE_CYCLE_MS * .24 ? 1 : 0);
-    const patriots = patriotWaves * PATRIOTS_PER_WAVE;
+    const patriots = patriotWaves * MISSILES_PER_WAVE * PATRIOTS_PER_MISSILE;
     const droneColumns = Math.floor(elapsed / DRONE_CYCLE_MS) + 1;
     const drones = droneColumns * DRONES_PER_COLUMN;
     const interceptedColumns = Math.max(0, Math.floor((elapsed - 240) / DRONE_CYCLE_MS) + 1);
@@ -77,28 +77,27 @@ const TitleCostLedger: React.FC = () => {
       regime,
       coalition,
       total: regime + coalition,
-      metal: missiles * 22 + patriots * 42 + drones * .7 + dronesEliminated * .25,
     };
   }, [elapsed]);
 
   return (
     <aside className="title-cost-ledger" aria-label="Live cost of escalation" aria-live="off">
-      <header><span>THE COST OF ALL THIS WASTE // LIVE</span><b>+ $3M / SEC LOGISTICS</b></header>
+      <header><span>THE COST OF ALL THIS WASTE</span></header>
       <div className="title-cost-grid">
         <section className="title-cost-faction is-coalition">
           <header><span>COALITION</span><b>{formatWarCost(ledger.coalition)}</b></header>
-          <div><small>PATRIOTS</small><strong>{formatWarCost(ledger.patriotCommitted)}</strong><i>×{ledger.patriots}</i></div>
-          <div><small>DRONE INTERCEPTS</small><strong>{formatWarCost(ledger.droneInterceptCommitted)}</strong><i>×{ledger.dronesEliminated}</i></div>
+          <div><small>PATRIOTS</small><strong>{formatWarCost(ledger.patriotCommitted)}</strong></div>
+          <div><small>DRONE INTERCEPTS</small><strong>{formatWarCost(ledger.droneInterceptCommitted)}</strong></div>
         </section>
         <section className="title-cost-total">
           <span>TOTAL CONSUMED</span>
           <strong>{formatWarCost(ledger.total)}</strong>
-          <small>{ledger.metal.toFixed(0)} T METAL</small>
+          <small>ZERO GROUND GAINED</small>
         </section>
         <section className="title-cost-faction is-regime">
           <header><span>REGIME</span><b>{formatWarCost(ledger.regime)}</b></header>
-          <div><small>MISSILES</small><strong>{formatWarCost(ledger.missileCommitted)}</strong><i>×{ledger.missiles}</i></div>
-          <div><small>DRONES</small><strong>{formatWarCost(ledger.droneCommitted)}</strong><i>×{ledger.drones}</i></div>
+          <div><small>MISSILES</small><strong>{formatWarCost(ledger.missileCommitted)}</strong></div>
+          <div><small>DRONES</small><strong>{formatWarCost(ledger.droneCommitted)}</strong></div>
         </section>
       </div>
     </aside>
@@ -135,11 +134,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ scenarios, onStartSkir
       <section className="title-stage" aria-labelledby="game-title">
         <div className="title-kicker"><span>GRAND STRATEGY SIMULATION</span><b>V15</b></div>
         <PixelCrest />
-        <header className="title-heading">
-          <h1 id="game-title"><span>ASYMMETRIC</span><strong>WARS</strong></h1>
-          <p>DIFFERENT GOALS — SAME WASTE</p>
-        </header>
-        <nav className="title-modes" aria-label="Modes de jeu">
+        <div className="title-menu-block">
+          <header className="title-heading">
+            <h1 id="game-title"><span>ASYMMETRIC</span><strong>WARS</strong></h1>
+            <p>DIFFERENT GOALS — SAME WASTE</p>
+          </header>
+          <nav className="title-modes" aria-label="Modes de jeu">
           <button className="title-mode title-mode-rookie" disabled title="La campagne guidée arrive lors de la prochaine passe">
             <span className="title-mode-index">01</span>
             <span className="title-mode-copy"><b>ROOKIE CAMPAIGN</b><small>Guided escalation · coming next</small></span>
@@ -155,8 +155,8 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ scenarios, onStartSkir
             <span className="title-mode-copy"><b>SCÉNARIOS</b><small>Preset crises · acquired war machines</small></span>
             <span className="title-mode-arrow">{showScenarios ? '×' : '+'}</span>
           </button>
-        </nav>
-        <div className={`title-scenario-drawer ${showScenarios ? 'is-open' : ''}`} aria-hidden={!showScenarios}>
+          </nav>
+          <div className={`title-scenario-drawer ${showScenarios ? 'is-open' : ''}`} aria-hidden={!showScenarios}>
           <div className="title-scenario-header"><span>SELECT A CRISIS</span><small>{playableScenarios.length.toString().padStart(2, '0')} OPERATIONAL FILES</small></div>
           <div className="title-scenario-list">
             {playableScenarios.map((scenario, index) => (
@@ -167,6 +167,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ scenarios, onStartSkir
                 <i>{(index + 1).toString().padStart(2, '0')}</i>
               </button>
             ))}
+          </div>
           </div>
         </div>
         <TitleCostLedger />
