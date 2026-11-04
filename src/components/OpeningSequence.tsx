@@ -34,7 +34,7 @@ export const OpeningSequence: React.FC<{ onComplete: () => void }> = ({ onComple
       <HeroBattlefieldCanvas mode="opening" phase={phase} />
       <div className="opening-value-total">
         <small>TOTAL CONSUMED</small>
-        <strong>335 M $</strong>
+        <strong>2.3 M $</strong>
         <span>64 T MÉTAL</span>
         <div className="opening-value-ash">
           {Array.from({ length: 28 }, (_, index) => (

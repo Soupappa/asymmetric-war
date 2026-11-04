@@ -15,17 +15,21 @@ const PixelCrest: React.FC = () => (
     <span className="title-crest-spark title-crest-spark-one" />
     <span className="title-crest-spark title-crest-spark-two" />
     <span className="title-crest-spark title-crest-spark-three" />
-    <span className="title-crest-ribbon">MUTUAL · ESCALATION</span>
+    <span className="title-crest-ribbon">HAND FREE · VS · RESILIENCE</span>
   </div>
 );
 
-const MISSILE_COST = 95_000_000;
-const PATRIOT_COST = 240_000_000;
-const DRONE_COST = 8_500_000;
-const DRONE_INTERCEPT_COST = 22_000_000;
-const STANDING_BURN_PER_MS = 18_000;
+const MISSILE_COST = 300_000;
+const PATRIOT_COST = 2_000_000;
+const DRONE_COST = 20_000;
+const DRONE_INTERCEPT_COST = 250_000;
+const STANDING_BURN_PER_MS = 3_000;
 const TITLE_CYCLE_MS = 6_800;
-const DRONE_CYCLE_MS = 520;
+const DRONE_CYCLE_MS = 400;
+const MISSILES_PER_WAVE = 8;
+const PATRIOTS_PER_WAVE = 6;
+const DRONES_PER_COLUMN = 20;
+const DRONES_INTERCEPTED_PER_COLUMN = 18;
 
 const formatWarCost = (value: number) => `$ ${Intl.NumberFormat('en', {
   notation: 'compact',
@@ -43,65 +47,59 @@ const TitleCostLedger: React.FC = () => {
   }, []);
 
   const ledger = useMemo(() => {
-    const missiles = Math.floor(elapsed / TITLE_CYCLE_MS) + 1;
+    const missileWaves = Math.floor(elapsed / TITLE_CYCLE_MS) + 1;
+    const missiles = missileWaves * MISSILES_PER_WAVE;
     const completedCycles = Math.floor(elapsed / TITLE_CYCLE_MS);
     const cycleTime = elapsed % TITLE_CYCLE_MS;
     const patriotWaves = completedCycles + (cycleTime >= TITLE_CYCLE_MS * .24 ? 1 : 0);
-    const patriots = patriotWaves * 3;
-    const drones = Math.floor(elapsed / DRONE_CYCLE_MS) + 1;
-    const dronesEliminated = Math.min(drones, Math.max(0, Math.floor((elapsed - 300) / DRONE_CYCLE_MS) + 1));
+    const patriots = patriotWaves * PATRIOTS_PER_WAVE;
+    const droneColumns = Math.floor(elapsed / DRONE_CYCLE_MS) + 1;
+    const drones = droneColumns * DRONES_PER_COLUMN;
+    const interceptedColumns = Math.max(0, Math.floor((elapsed - 240) / DRONE_CYCLE_MS) + 1);
+    const dronesEliminated = Math.min(drones, interceptedColumns * DRONES_INTERCEPTED_PER_COLUMN);
     const standingBurn = elapsed * STANDING_BURN_PER_MS;
-    const regime = missiles * MISSILE_COST + drones * DRONE_COST + standingBurn * .42;
-    const coalition = patriots * PATRIOT_COST + dronesEliminated * DRONE_INTERCEPT_COST + standingBurn * .58;
-    const patriotThreshold = TITLE_CYCLE_MS * .24;
-    const lastPatriotAt = cycleTime >= patriotThreshold
-      ? completedCycles * TITLE_CYCLE_MS + patriotThreshold
-      : completedCycles > 0
-        ? (completedCycles - 1) * TITLE_CYCLE_MS + patriotThreshold
-        : null;
-
-    const eventCandidates = [
-      { at: Math.floor(elapsed / DRONE_CYCLE_MS) * DRONE_CYCLE_MS, label: 'DRONE COLUMN LAUNCHED', amount: DRONE_COST, tone: 'regime' },
-      ...(elapsed >= 300 ? [{ at: Math.floor((elapsed - 300) / DRONE_CYCLE_MS) * DRONE_CYCLE_MS + 300, label: 'DRONE ELIMINATED', amount: DRONE_INTERCEPT_COST, tone: 'coalition' }] : []),
-      { at: Math.floor(elapsed / TITLE_CYCLE_MS) * TITLE_CYCLE_MS, label: 'BALLISTIC MISSILE COMMITTED', amount: MISSILE_COST, tone: 'regime' },
-      ...(lastPatriotAt === null ? [] : [{ at: lastPatriotAt, label: 'PATRIOT SALVO ×3', amount: PATRIOT_COST * 3, tone: 'coalition' }]),
-    ];
-    const latest = eventCandidates.sort((a, b) => b.at - a.at)[0];
+    const missileCommitted = missiles * MISSILE_COST;
+    const droneCommitted = drones * DRONE_COST;
+    const patriotCommitted = patriots * PATRIOT_COST;
+    const droneInterceptCommitted = dronesEliminated * DRONE_INTERCEPT_COST;
+    const regime = missileCommitted + droneCommitted + standingBurn * .42;
+    const coalition = patriotCommitted + droneInterceptCommitted + standingBurn * .58;
 
     return {
       missiles,
       patriots,
       drones,
       dronesEliminated,
+      missileCommitted,
+      droneCommitted,
+      patriotCommitted,
+      droneInterceptCommitted,
       regime,
       coalition,
       total: regime + coalition,
       metal: missiles * 22 + patriots * 42 + drones * .7 + dronesEliminated * .25,
-      latest,
     };
   }, [elapsed]);
 
   return (
     <aside className="title-cost-ledger" aria-label="Live cost of escalation" aria-live="off">
-      <header><span>THE COST OF NOTHING // LIVE</span><b>+ $18M / SEC LOGISTICS</b></header>
+      <header><span>THE COST OF ALL THIS WASTE // LIVE</span><b>+ $3M / SEC LOGISTICS</b></header>
       <div className="title-cost-grid">
+        <section className="title-cost-faction is-coalition">
+          <header><span>COALITION</span><b>{formatWarCost(ledger.coalition)}</b></header>
+          <div><small>PATRIOTS</small><strong>{formatWarCost(ledger.patriotCommitted)}</strong><i>×{ledger.patriots}</i></div>
+          <div><small>DRONE INTERCEPTS</small><strong>{formatWarCost(ledger.droneInterceptCommitted)}</strong><i>×{ledger.dronesEliminated}</i></div>
+        </section>
         <section className="title-cost-total">
           <span>TOTAL CONSUMED</span>
           <strong>{formatWarCost(ledger.total)}</strong>
-          <small><i>C {formatWarCost(ledger.coalition)}</i><i>R {formatWarCost(ledger.regime)}</i></small>
+          <small>{ledger.metal.toFixed(0)} T METAL</small>
         </section>
-        <div className="title-cost-assets">
-          <span><small>MISSILE</small><b>{formatWarCost(MISSILE_COST)}</b><i>×{ledger.missiles}</i></span>
-          <span><small>PATRIOT</small><b>{formatWarCost(PATRIOT_COST)}</b><i>×{ledger.patriots}</i></span>
-          <span><small>DRONES</small><b>{formatWarCost(DRONE_COST)}</b><i>×{ledger.drones}</i></span>
-          <span><small>DRONE KILL</small><b>{formatWarCost(DRONE_INTERCEPT_COST)}</b><i>×{ledger.dronesEliminated}</i></span>
-        </div>
-        <output className={`title-cost-event is-${ledger.latest.tone}`}>
-          <small>LATEST WASTE</small>
-          <b>+ {formatWarCost(ledger.latest.amount)}</b>
-          <span>{ledger.latest.label}</span>
-          <i>{ledger.metal.toFixed(1)} T METAL</i>
-        </output>
+        <section className="title-cost-faction is-regime">
+          <header><span>REGIME</span><b>{formatWarCost(ledger.regime)}</b></header>
+          <div><small>MISSILES</small><strong>{formatWarCost(ledger.missileCommitted)}</strong><i>×{ledger.missiles}</i></div>
+          <div><small>DRONES</small><strong>{formatWarCost(ledger.droneCommitted)}</strong><i>×{ledger.drones}</i></div>
+        </section>
       </div>
     </aside>
   );
@@ -139,7 +137,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ scenarios, onStartSkir
         <PixelCrest />
         <header className="title-heading">
           <h1 id="game-title"><span>ASYMMETRIC</span><strong>WARS</strong></h1>
-          <p>TWO MACHINES. NO MEASURE. NO WINNERS.</p>
+          <p>DIFFERENT GOALS — SAME WASTE</p>
         </header>
         <nav className="title-modes" aria-label="Modes de jeu">
           <button className="title-mode title-mode-rookie" disabled title="La campagne guidée arrive lors de la prochaine passe">
