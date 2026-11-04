@@ -5,6 +5,7 @@ Mise à jour : 4 novembre 2026
 ## Situation
 
 - Branche active : `feature/exponential-war-machine`.
+- Dernier commit local : `fb01466 fix duplicate soundtrack playback`.
 - Travail local validé mais **non poussé** à la demande d’Antoine.
 - Dernier jalon fonctionnel : playlist originale et lecteur musical unique, stable lors des rechargements à chaud.
 - Le jeu reste jouable et le moteur tient les scénarios exponentiels, y compris à vitesse ×10.
@@ -37,13 +38,22 @@ Mise à jour : 4 novembre 2026
 - `public/music/` — cinq morceaux originaux d’Antoine.
 - `src/components/TitleScreen.tsx` et `src/index.css` — écran titre et composition visuelle.
 
-## Prochaine passe recommandée
+## Prochaines passes
 
-1. Construire la **Rookie Campaign** sous forme de missions très courtes.
-2. Masquer les commandes non encore introduites, puis les révéler mission après mission.
-3. Séparer clairement les scénarios qui modifient des paramètres de ceux qui accordent des niveaux/upgrades déjà acquis.
-4. Faire le fine tuning du très haut niveau, en particulier les déluges de missiles devenus presque irrattrapables.
-5. Lancer la boucle de balance : paramètres → simulations sur graines fixes → correction d’une famille → retest identique.
+### 1. Rookie Campaign — prise en main progressive
+
+- Construire une suite de missions très courtes, chacune avec un objectif explicite et une seule notion nouvelle.
+- Masquer ou désactiver les commandes non encore introduites, puis les révéler mission après mission.
+- Introduire dans l’ordre : achat et lancement, défense/interception, économie, améliorations militaires, puis opérations avancées.
+- Conserver l’interface complète comme référence et retrancher les fonctions par mission, plutôt que fabriquer une seconde UI.
+
+### 2. Équilibrage — simulations par lots
+
+- Séparer les scénarios fondés sur des **paramètres modifiés** de ceux qui démarrent avec des **upgrades/niveaux acquis**.
+- Constituer des lots reproductibles avec graines fixes et profils de départ représentatifs : débutant, standard, avancé et Trou Noir.
+- Mesurer durée, dépenses, métal détruit, débit offensif/défensif, franchissement des caps et issue de la partie.
+- Modifier une seule famille de paramètres à la fois, relancer exactement le même lot, puis comparer les écarts.
+- Priorité de fine tuning : rendre les déluges de missiles de très haut niveau rattrapables sans casser l’emballement exponentiel ni son propos pédagogique.
 
 ## Reprise locale
 
