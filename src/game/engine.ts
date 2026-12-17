@@ -5,6 +5,7 @@ import { runRegimeAI, runCoalitionAI } from './ai';
 import { createRuntimeSeed, nextRandom, normalizeSeed } from './rng';
 import { getCoalitionIndustrialProfile, getIndustrialEra, getRegimeIndustrialProfile } from './industrial';
 import { updateWarLedger } from './accounting';
+import { calculateStrikeTargetAttempts } from './combatMath';
 
 function createBase(
   balance: BalanceConfig,
@@ -818,9 +819,15 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
     const baseHardening = 1 + (state.upgrades.r_base_hardening?.level ?? 0) * su.baseHardeningPerLevel;
     const defMod = (1 + r.antiAirLevel * su.antiAirPerLevel) * baseHardening;
 
-    const targetAttempts = arrivingStrikes * coalitionIndustrial.strikeTargetCoverage;
+    const effectiveStrikePower = c.strikePower * carpetBonus;
+    const targetAttempts = calculateStrikeTargetAttempts(
+      arrivingStrikes,
+      coalitionIndustrial.strikeTargetCoverage,
+      effectiveStrikePower,
+      random,
+    );
     for (let i = 0; i < targetAttempts; i++) {
-      const hitChance = (c.strikeAccuracy * c.intelligenceModifier * carpetBonus) / defMod;
+      const hitChance = (c.strikeAccuracy * c.intelligenceModifier) / defMod;
 
       if (random() < hitChance) {
         let pool: RegimeBase[];

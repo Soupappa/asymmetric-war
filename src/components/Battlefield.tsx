@@ -2,6 +2,15 @@ import React, { useRef, useEffect, useCallback, useImperativeHandle, forwardRef,
 import { GameState, RegimeBase } from '../game/types';
 import { MISSILE_FLIGHT_TIME, DRONE_FLIGHT_TIME, STRIKE_FLIGHT_TIME } from '../game/engine';
 import { sounds } from '../lib/soundUtils';
+import {
+  MAX_ACTIVE_VISUAL_INTERCEPTORS,
+  MAX_ACTIVE_VISUALS,
+  MAX_PENDING_VISUAL_INTERCEPTORS,
+  fitVisualVolleyToCapacity,
+  getVisualVolleyStagger,
+  planVisualInterception,
+  planVisualVolley,
+} from '../game/battlefieldVisuals';
 
 type ProjectileType = 'missile' | 'drone' | 'interceptor' | 'strike' | 'fighter' | 'minigun_tracer' | 'fighter_tracer';
 
@@ -25,6 +34,11 @@ interface Projectile {
   returning?: boolean;
   logicalId?: string;
   delay: number;
+  volleyWeight?: number;
+  linkedTargetId?: number;
+  linkedInterceptorId?: number;
+  linkedTargetStartProgress?: number;
+  linkedTargetMeetingProgress?: number;
 }
 
 interface Unit {
@@ -109,9 +123,12 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
   const lastTimeRef = useRef<number>(0);
   const animRef = useRef<number>(0);
   const impactsRef = useRef<{ x: number; y: number; timer: number; success: boolean; type: string }[]>([]);
+  const nextProjectileIdRef = useRef(0);
+  const pendingPatriotShotsRef = useRef(0);
+  const pendingPatriotDeadlineRef = useRef(0);
+  const battleFlashRef = useRef({ timer: 0, intensity: 0, hue: 210 });
   const stateRef = useRef(state);
   stateRef.current = state;
-  let nextId = 0;
 
   const prevCountsRef = useRef({ patriots: 0, miniguns: 0, radars: 0, baseIds: '' });
   const coalitionPositionsRef = useRef<Map<string, { x: number; y: number; pulsePhase: number }>>(new Map());
@@ -225,7 +242,7 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     }
   }, [state.coalition.flyingFighters]);
 
-  const spawnProjectile = useCallback((type: 'missile' | 'drone' | 'strike' | 'fighter', delay = 0, tx?: number, ty?: number) => {
+  const spawnProjectile = useCallback((type: 'missile' | 'drone' | 'strike' | 'fighter', delay = 0, tx?: number, ty?: number, volleyWeight = 1) => {
     const startX = type === 'strike' || type === 'fighter' ? 0.05 + Math.random() * 0.05 : 0.8 + Math.random() * 0.1;
     const startY = 0.1 + Math.random() * 0.8;
     
@@ -259,7 +276,7 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     const mSpeed = baseSpeed * state.speed;
 
     projectilesRef.current.push({
-      id: nextId++, type,
+      id: nextProjectileIdRef.current++, type,
       x: startX, y: startY, targetX, targetY,
       speed: mSpeed,
       baseSpeed,
@@ -270,6 +287,7 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
       alive: true, explosionTimer: 0,
       returning: false,
       delay,
+      volleyWeight,
     });
   }, [state.speed]);
 
@@ -283,12 +301,7 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     const patriots = unitsRef.current.filter(u => u.type === 'patriot' && u.alive);
     if (patriots.length === 0) return;
 
-    // PREDICT MEETING POINT
-    const progressLeft = 1.0 - target.progress;
-    // We aim for an intercept late in the target's flight, giving 
-    // the interceptor a healthy visual distance to cover, making it slower and more imposing.
-    const margin = Math.max(0.01, progressLeft * 0.8); 
-    const meetingProgress = Math.min(0.995, target.progress + margin);
+    const { meetingProgress, interceptorBaseSpeed } = planVisualInterception(target.progress, target.baseSpeed);
 
     const dx = target.targetX - target.x;
     const dy = target.targetY - target.y;
@@ -306,24 +319,26 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
       }
     }
 
-    const progressToCover = (meetingProgress - target.progress);
-    
-    // Exact synchronization: The interceptor must take the exact same visual duration
-    // as the target. Interceptor progress 0->1 must happen in the same time target progress adds `progressToCover`
-    const baseInterceptorSpeed = target.baseSpeed / Math.max(0.01, progressToCover);
-    
+    const interceptorId = nextProjectileIdRef.current++;
     target.interceptAt = meetingProgress;
+    target.linkedInterceptorId = interceptorId;
 
     projectilesRef.current.push({
-      id: nextId++, type: 'interceptor',
+      id: interceptorId, type: 'interceptor',
       x: pat.x, y: pat.y, targetX: tx, targetY: ty,
-      speed: baseInterceptorSpeed * state.speed,
-      baseSpeed: baseInterceptorSpeed,
+      speed: interceptorBaseSpeed * state.speed,
+      baseSpeed: interceptorBaseSpeed,
       progress: 0, intercepted: false, interceptAt: 1,
       trail: [], wobble: 0, size: 3, alive: true, explosionTimer: 0,
-      delay: 0, 
+      delay: 0,
+      linkedTargetId: target.id,
+      linkedTargetStartProgress: target.progress,
+      linkedTargetMeetingProgress: meetingProgress,
     });
   }, [state.speed]);
+
+  const spawnVisualInterceptorRef = useRef(spawnVisualInterceptor);
+  spawnVisualInterceptorRef.current = spawnVisualInterceptor;
 
   // Launch Watchers
   const lastHandledLaunchesRef = useRef({ 
@@ -339,9 +354,16 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     if (state.regime.totalMissilesLaunched > last.missiles) {
       const delta = state.regime.totalMissilesLaunched - last.missiles;
       const newGroups = state.regime.flyingMissiles.slice(-delta);
-      for (let i = 0; i < delta; i++) {
+      const plannedVolley = planVisualVolley(delta, 'missile');
+      const activeMissiles = projectilesRef.current.filter((projectile) => projectile.type === 'missile' && projectile.alive).length;
+      const volley = fitVisualVolleyToCapacity(delta, plannedVolley.count, MAX_ACTIVE_VISUALS.missile - activeMissiles);
+      const stagger = getVisualVolleyStagger(volley.count, state.speed, 0.035);
+      for (let i = 0; i < volley.count; i++) {
+        // A logical group can contain hundreds of warheads. Reusing its single
+        // target for every visual missile creates an artificial converging cone.
+        // Keep the group's real target once, then spread the remaining warheads.
         const g = newGroups[i];
-        spawnProjectile('missile', i * 0.1, g?.targetX, g?.targetY);
+        spawnProjectile('missile', i * stagger, g?.targetX, g?.targetY, volley.weight);
       }
       last.missiles = state.regime.totalMissilesLaunched;
     }
@@ -349,9 +371,13 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     if (state.regime.totalDronesLaunched > last.drones) {
       const delta = state.regime.totalDronesLaunched - last.drones;
       const newGroups = state.regime.flyingDrones.slice(-delta);
-      for (let i = 0; i < delta; i++) {
+      const plannedVolley = planVisualVolley(delta, 'drone');
+      const activeDrones = projectilesRef.current.filter((projectile) => projectile.type === 'drone' && projectile.alive).length;
+      const volley = fitVisualVolleyToCapacity(delta, plannedVolley.count, MAX_ACTIVE_VISUALS.drone - activeDrones);
+      const stagger = getVisualVolleyStagger(volley.count, state.speed, 0.025);
+      for (let i = 0; i < volley.count; i++) {
         const g = newGroups[i];
-        spawnProjectile('drone', i * 0.05, g?.targetX, g?.targetY);
+        spawnProjectile('drone', i * stagger, g?.targetX, g?.targetY, volley.weight);
       }
       last.drones = state.regime.totalDronesLaunched;
     }
@@ -359,10 +385,13 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     if (state.coalition.totalStrikes > last.strikes) {
       const delta = state.coalition.totalStrikes - last.strikes;
       const newGroups = state.coalition.flyingStrikes.slice(-delta);
-      for (let i = 0; i < delta; i++) {
+      const plannedVolley = planVisualVolley(delta, 'strike');
+      const activeStrikes = projectilesRef.current.filter((projectile) => projectile.type === 'strike' && projectile.alive).length;
+      const volley = fitVisualVolleyToCapacity(delta, plannedVolley.count, MAX_ACTIVE_VISUALS.strike - activeStrikes);
+      const stagger = getVisualVolleyStagger(volley.count, state.speed, 0.035);
+      for (let i = 0; i < volley.count; i++) {
         const g = newGroups[i];
-        // Reduced delay to 0.05s for tighter, less 'stuck' looking salvos
-        spawnProjectile('strike', i * 0.05, g?.targetX, g?.targetY);
+        spawnProjectile('strike', i * stagger, g?.targetX, g?.targetY, volley.weight);
       }
       last.strikes = state.coalition.totalStrikes;
     }
@@ -372,7 +401,7 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
       for (let i = 0; i < delta; i++) spawnProjectile('fighter', i * 0.2);
       last.fighters = state.coalition.fightersOnPatrol;
     }
-  }, [state.regime.totalMissilesLaunched, state.regime.totalDronesLaunched, state.coalition.totalStrikes, state.coalition.fightersOnPatrol, spawnProjectile]);
+  }, [state.regime.totalMissilesLaunched, state.regime.totalDronesLaunched, state.coalition.totalStrikes, state.coalition.fightersOnPatrol, state.speed, spawnProjectile]);
 
   // Interception Watcher
   const lastHandledInterceptsRef = useRef({ 
@@ -388,6 +417,9 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     if (state.tick === 0) {
       projectilesRef.current = [];
       impactsRef.current = [];
+      pendingPatriotShotsRef.current = 0;
+      pendingPatriotDeadlineRef.current = 0;
+      battleFlashRef.current = { timer: 0, intensity: 0, hue: 210 };
       lastHandledLaunchesRef.current = { 
         missiles: state.regime.totalMissilesLaunched, 
         drones: state.regime.totalDronesLaunched, 
@@ -412,44 +444,11 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     if (state.coalition.totalPatriotShots > last.shots) {
       const delta = state.coalition.totalPatriotShots - last.shots;
       last.shots = state.coalition.totalPatriotShots;
-      
-      for (let i = 0; i < delta; i++) {
-        // Find best target: missile, alive, past fog line, not already marked
-        // PRIORITY: Find missiles closest to impact (we add a small visual grace margin to the fog limit)
-        const target = projectilesRef.current
-          .filter(p => p.type === 'missile' && p.alive && p.progress > (1 - state.coalition.fogOfWarLimit - 0.1) && p.interceptAt === 1)
-          .sort((a, b) => b.progress - a.progress)[0];
-        
-        if (target) {
-          spawnVisualInterceptor(target);
-        } else {
-          // Fallback: search for ANY drone if no missile
-          const droneTarget = projectilesRef.current
-            .filter(p => p.type === 'drone' && p.alive && p.interceptAt === 1)
-            .sort((a, b) => b.progress - a.progress)[0];
-          
-          if (droneTarget) {
-            spawnVisualInterceptor(droneTarget);
-          } else {
-            // General defensive fire: make it 'majestic and slow' too
-            const patriots = unitsRef.current.filter(u => u.type === 'patriot' && u.alive);
-            if (patriots.length > 0) {
-              const pat = patriots[Math.floor(Math.random() * patriots.length)];
-              const tx = 0.2 + Math.random() * 0.1;
-              const ty = 0.1 + Math.random() * 0.8;
-              const baseInterceptorSpeed = 0.8;
-              projectilesRef.current.push({
-                id: nextId++, type: 'interceptor',
-                x: pat.x, y: pat.y, targetX: tx, targetY: ty,
-                speed: baseInterceptorSpeed * state.speed,
-                baseSpeed: baseInterceptorSpeed,
-                progress: 0, intercepted: false, interceptAt: 1,
-                trail: [], wobble: 0, size: 3, alive: true, explosionTimer: 0, delay: 0,
-              });
-            }
-          }
-        }
-      }
+      pendingPatriotShotsRef.current = Math.min(
+        MAX_PENDING_VISUAL_INTERCEPTORS,
+        pendingPatriotShotsRef.current + delta,
+      );
+      pendingPatriotDeadlineRef.current = performance.now() + 1800;
     }
 
     // Visual Tracers for Miniguns (Bullets based)
@@ -477,7 +476,7 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
           
           const mSpeed = state.coalition.minigunProjectileSpeed || 25;
           projectilesRef.current.push({
-            id: nextId++, type: 'minigun_tracer',
+            id: nextProjectileIdRef.current++, type: 'minigun_tracer',
             x: srcX, y: srcY,
             targetX: predictedX,
             targetY: predictedY,
@@ -788,6 +787,45 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
       }
 
       // Projectiles
+      if (pendingPatriotShotsRef.current > 0) {
+        if (time > pendingPatriotDeadlineRef.current) {
+          pendingPatriotShotsRef.current = 0;
+        } else {
+          const activeInterceptors = projectilesRef.current.filter((projectile) => projectile.type === 'interceptor' && projectile.alive).length;
+          const availableSlots = Math.max(0, MAX_ACTIVE_VISUAL_INTERCEPTORS - activeInterceptors);
+          const assignmentBudget = Math.min(12, availableSlots, pendingPatriotShotsRef.current);
+          const detectionProgress = Math.max(0, 1 - currentState.coalition.fogOfWarLimit - 0.1);
+          const candidates = projectilesRef.current
+            .filter((projectile) => (
+              (projectile.type === 'missile' || projectile.type === 'drone')
+              && projectile.alive
+              && projectile.delay <= 0
+              && projectile.progress >= detectionProgress
+              && projectile.interceptAt === 1
+            ))
+            .sort((a, b) => {
+              if (a.type !== b.type) return a.type === 'missile' ? -1 : 1;
+              return b.progress - a.progress;
+            })
+            .slice(0, assignmentBudget);
+
+          for (const target of candidates) {
+            spawnVisualInterceptorRef.current(target);
+            pendingPatriotShotsRef.current -= 1;
+          }
+        }
+      }
+
+      const activeMissileVisuals = projectilesRef.current.reduce(
+        (count, projectile) => count + (projectile.type === 'missile' && projectile.alive ? 1 : 0),
+        0,
+      );
+      const activeInterceptorVisuals = projectilesRef.current.reduce(
+        (count, projectile) => count + (projectile.type === 'interceptor' && projectile.alive ? 1 : 0),
+        0,
+      );
+      const denseMissileMode = activeMissileVisuals > 180;
+      const denseInterceptorMode = activeInterceptorVisuals > 48;
       const stillAlive: Projectile[] = [];
       for (const p of projectilesRef.current) {
         if (!p.alive && p.explosionTimer <= 0) continue;
@@ -821,6 +859,22 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
             }
             
             p.progress = 1 - (f.timer / f.maxTimer);
+          } else if (
+            p.type === 'interceptor'
+            && p.linkedTargetId !== undefined
+            && p.linkedTargetStartProgress !== undefined
+            && p.linkedTargetMeetingProgress !== undefined
+          ) {
+            const linkedTarget = projectilesRef.current.find((candidate) => candidate.id === p.linkedTargetId);
+            if (linkedTarget?.alive) {
+              const targetTravel = p.linkedTargetMeetingProgress - p.linkedTargetStartProgress;
+              p.progress = Math.max(0, Math.min(0.999, (
+                linkedTarget.progress - p.linkedTargetStartProgress
+              ) / Math.max(0.001, targetTravel)));
+            } else {
+              p.alive = false;
+              p.explosionTimer = 0;
+            }
           } else {
             p.progress += p.speed * dt;
           }
@@ -856,8 +910,8 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
           p.trail.push({ x: curX, y: curY });
           let maxTrail = 10;
           if (p.type === 'strike') maxTrail = 40;
-          else if (p.type === 'missile') maxTrail = 30;
-          else if (p.type === 'interceptor') maxTrail = 20;
+          else if (p.type === 'missile') maxTrail = denseMissileMode ? 16 : 30;
+          else if (p.type === 'interceptor') maxTrail = denseInterceptorMode ? 12 : 20;
           else if (p.type === 'fighter') maxTrail = 15;
           else if (p.type === 'minigun_tracer') maxTrail = 8; // Longer trail for stream feel
           
@@ -866,9 +920,21 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
           if (p.progress >= p.interceptAt && p.interceptAt < 1) {
             p.alive = false; p.intercepted = true; p.explosionTimer = 0.5;
             impactsRef.current.push({ x: curX, y: curY, timer: p.type === 'drone' ? 0.3 : 1.2, success: false, type: p.type });
+            if (p.linkedInterceptorId !== undefined) {
+              const linkedInterceptor = projectilesRef.current.find((candidate) => candidate.id === p.linkedInterceptorId);
+              if (linkedInterceptor) {
+                linkedInterceptor.alive = false;
+                linkedInterceptor.intercepted = true;
+                linkedInterceptor.explosionTimer = 0.5;
+                linkedInterceptor.progress = 1;
+                linkedInterceptor.trail.push({ x: curX, y: curY });
+              }
+            }
+            const interceptDensity = Math.log2(Math.max(1, p.volleyWeight ?? 1));
+            battleFlashRef.current = { timer: 0.16, intensity: Math.min(0.16, 0.07 + interceptDensity * 0.012), hue: 205 };
             if (onIntercept) onIntercept();
           }
-          if (p.progress >= 1) {
+          if (p.alive && p.progress >= 1) {
             const isLogicalHit = p.type === 'drone' || p.type === 'missile' || p.type === 'strike';
             if (onImpact && isLogicalHit) onImpact(p.type);
             
@@ -880,6 +946,10 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
               impactsRef.current.push({ x: curX, y: curY, timer: 0.1, success: false, type: p.type });
             } else {
               impactsRef.current.push({ x: curX, y: curY, timer: isHit ? hitTimer : 1.5, success: isHit, type: p.type });
+            }
+            if (p.type === 'missile') {
+              const impactDensity = Math.log2(Math.max(1, p.volleyWeight ?? 1));
+              battleFlashRef.current = { timer: 0.22, intensity: Math.min(0.22, 0.11 + impactDensity * 0.015), hue: 4 };
             }
           }
 
@@ -900,8 +970,10 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
               ctx.strokeStyle = 'hsla(0, 55%, 50%, 0.35)'; ctx.lineWidth = 1; ctx.stroke();
             } else if (p.type === 'interceptor') {
               ctx.strokeStyle = 'hsla(210, 100%, 75%, 0.85)'; ctx.lineWidth = 2; ctx.stroke();
-              ctx.strokeStyle = 'hsla(210, 100%, 85%, 0.3)'; ctx.lineWidth = 6; ctx.stroke();
-              ctx.strokeStyle = 'hsla(190, 100%, 90%, 0.1)'; ctx.lineWidth = 12; ctx.stroke();
+              if (!denseInterceptorMode || p.id % 4 === 0) {
+                ctx.strokeStyle = 'hsla(210, 100%, 85%, 0.3)'; ctx.lineWidth = 6; ctx.stroke();
+                ctx.strokeStyle = 'hsla(190, 100%, 90%, 0.1)'; ctx.lineWidth = 12; ctx.stroke();
+              }
             } else if (p.type === 'minigun_tracer') {
               ctx.strokeStyle = 'hsla(45, 100%, 75%, 0.8)'; ctx.lineWidth = 1; ctx.stroke();
               ctx.strokeStyle = 'hsla(45, 100%, 85%, 0.3)'; ctx.lineWidth = 2; ctx.stroke();
@@ -910,7 +982,29 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
               ctx.strokeStyle = 'hsla(180, 100%, 85%, 0.3)'; ctx.lineWidth = 2; ctx.stroke();
             } else {
               ctx.strokeStyle = 'hsla(15, 90%, 55%, 0.85)'; ctx.lineWidth = 3; ctx.stroke();
-              ctx.strokeStyle = 'hsla(25, 100%, 65%, 0.15)'; ctx.lineWidth = 8; ctx.stroke();
+              if (!denseMissileMode || p.id % 4 === 0) {
+                ctx.strokeStyle = 'hsla(25, 100%, 65%, 0.15)'; ctx.lineWidth = 8; ctx.stroke();
+              }
+            }
+
+            if ((p.volleyWeight ?? 1) > 1 && (p.type === 'missile' || p.type === 'drone' || p.type === 'strike')) {
+              const laneCount = Math.min(5, 1 + Math.floor(Math.log2(p.volleyWeight ?? 1) / 3));
+              const laneColor = p.type === 'strike'
+                ? 'hsla(195, 100%, 78%, 0.25)'
+                : p.type === 'drone'
+                  ? 'hsla(0, 70%, 62%, 0.2)'
+                  : 'hsla(18, 100%, 68%, 0.25)';
+              ctx.strokeStyle = laneColor;
+              ctx.lineWidth = 1;
+              for (let lane = 1; lane <= laneCount; lane++) {
+                const offset = (lane % 2 === 0 ? -1 : 1) * (2 + Math.ceil(lane / 2) * 2);
+                ctx.beginPath();
+                ctx.moveTo(p.trail[0].x, p.trail[0].y + offset);
+                for (let point = 1; point < p.trail.length; point++) {
+                  ctx.lineTo(p.trail[point].x, p.trail[point].y + offset);
+                }
+                ctx.stroke();
+              }
             }
           }
 
@@ -944,38 +1038,65 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
             ctx.beginPath(); ctx.arc(curX, curY, 2, 0, Math.PI * 2); ctx.fill();
           } else if (p.type === 'interceptor') {
             // Bright blue interceptor missile — very visible
-            const grd = ctx.createRadialGradient(curX, curY, 0, curX, curY, 12);
-            grd.addColorStop(0, 'hsla(210, 100%, 95%, 1)');
-            grd.addColorStop(0.2, 'hsla(210, 100%, 75%, 0.9)');
-            grd.addColorStop(0.5, 'hsla(210, 100%, 55%, 0.4)');
-            grd.addColorStop(1, 'hsla(210, 80%, 40%, 0)');
-            ctx.fillStyle = grd;
-            ctx.beginPath(); ctx.arc(curX, curY, 12, 0, Math.PI * 2); ctx.fill();
+            if (denseInterceptorMode) {
+              ctx.fillStyle = p.id % 4 === 0 ? 'hsla(205, 100%, 90%, 0.95)' : 'hsla(210, 100%, 72%, 0.8)';
+              ctx.beginPath(); ctx.arc(curX, curY, p.id % 4 === 0 ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
+            } else {
+              const grd = ctx.createRadialGradient(curX, curY, 0, curX, curY, 12);
+              grd.addColorStop(0, 'hsla(210, 100%, 95%, 1)');
+              grd.addColorStop(0.2, 'hsla(210, 100%, 75%, 0.9)');
+              grd.addColorStop(0.5, 'hsla(210, 100%, 55%, 0.4)');
+              grd.addColorStop(1, 'hsla(210, 80%, 40%, 0)');
+              ctx.fillStyle = grd;
+              ctx.beginPath(); ctx.arc(curX, curY, 12, 0, Math.PI * 2); ctx.fill();
+            }
             const angle = Math.atan2(p.targetY - p.y, p.targetX - p.x);
             ctx.save(); ctx.translate(curX, curY); ctx.rotate(angle);
             ctx.fillStyle = 'hsl(210, 80%, 80%)';
-            ctx.fillRect(-8, -2, 16, 4);
+            ctx.fillRect(denseInterceptorMode ? -5 : -8, denseInterceptorMode ? -1 : -2, denseInterceptorMode ? 10 : 16, denseInterceptorMode ? 2 : 4);
             ctx.fillStyle = 'hsl(210, 100%, 90%)';
-            ctx.fillRect(6, -3, 5, 6);
+            ctx.fillRect(denseInterceptorMode ? 4 : 6, denseInterceptorMode ? -1.5 : -3, denseInterceptorMode ? 3 : 5, denseInterceptorMode ? 3 : 6);
             ctx.restore();
             // Label
-            ctx.font = '7px JetBrains Mono';
-            ctx.fillStyle = 'hsla(210, 80%, 70%, 0.7)';
-            ctx.fillText('INT', curX - 6, curY - 10);
+            if (!denseInterceptorMode || p.id % 8 === 0) {
+              ctx.font = '7px JetBrains Mono';
+              ctx.fillStyle = 'hsla(210, 80%, 70%, 0.7)';
+              ctx.fillText('INT', curX - 6, curY - 10);
+            }
           } else {
-            const grd = ctx.createRadialGradient(curX, curY, 0, curX, curY, 10);
-            grd.addColorStop(0, 'hsla(20, 100%, 80%, 1)');
-            grd.addColorStop(0.3, 'hsla(10, 100%, 60%, 0.7)');
-            grd.addColorStop(1, 'hsla(0, 80%, 40%, 0)');
-            ctx.fillStyle = grd;
-            ctx.beginPath(); ctx.arc(curX, curY, 10, 0, Math.PI * 2); ctx.fill();
+            if (denseMissileMode) {
+              ctx.fillStyle = p.id % 4 === 0 ? 'hsla(20, 100%, 72%, 0.9)' : 'hsla(10, 90%, 58%, 0.72)';
+              ctx.beginPath(); ctx.arc(curX, curY, p.id % 4 === 0 ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
+            } else {
+              const grd = ctx.createRadialGradient(curX, curY, 0, curX, curY, 10);
+              grd.addColorStop(0, 'hsla(20, 100%, 80%, 1)');
+              grd.addColorStop(0.3, 'hsla(10, 100%, 60%, 0.7)');
+              grd.addColorStop(1, 'hsla(0, 80%, 40%, 0)');
+              ctx.fillStyle = grd;
+              ctx.beginPath(); ctx.arc(curX, curY, 10, 0, Math.PI * 2); ctx.fill();
+            }
             const angle = Math.atan2(p.targetY - p.y, p.targetX - p.x);
             ctx.save(); ctx.translate(curX, curY); ctx.rotate(angle);
             ctx.fillStyle = 'hsl(0, 0%, 65%)';
-            ctx.fillRect(-8, -2, 16, 4);
+            ctx.fillRect(denseMissileMode ? -5 : -8, denseMissileMode ? -1 : -2, denseMissileMode ? 10 : 16, denseMissileMode ? 2 : 4);
             ctx.fillStyle = 'hsl(15, 100%, 55%)';
-            ctx.fillRect(6, -2.5, 4, 5);
+            ctx.fillRect(denseMissileMode ? 4 : 6, denseMissileMode ? -1.5 : -2.5, denseMissileMode ? 3 : 4, denseMissileMode ? 3 : 5);
             ctx.restore();
+          }
+
+          if ((p.volleyWeight ?? 1) > 1 && (p.type === 'missile' || p.type === 'drone' || p.type === 'strike')) {
+            const echoCount = Math.min(5, Math.ceil(Math.log2(p.volleyWeight ?? 1) / 2));
+            const echoColor = p.type === 'strike' ? 'hsla(195, 100%, 80%, 0.42)' : p.type === 'drone' ? 'hsla(0, 70%, 65%, 0.38)' : 'hsla(20, 100%, 70%, 0.45)';
+            ctx.fillStyle = echoColor;
+            for (let echo = 1; echo <= echoCount; echo++) {
+              const offset = (echo % 2 === 0 ? -1 : 1) * (3 + Math.ceil(echo / 2) * 2);
+              ctx.fillRect(curX - 1, curY + offset - 1, p.type === 'drone' ? 2 : 4, 2);
+            }
+            if ((p.volleyWeight ?? 1) >= 16 && p.id % 7 === 0) {
+              ctx.font = '7px JetBrains Mono';
+              ctx.fillStyle = p.type === 'strike' ? 'hsla(195, 100%, 80%, 0.7)' : 'hsla(18, 100%, 72%, 0.72)';
+              ctx.fillText(`×${p.volleyWeight}`, curX + 6, curY - 6);
+            }
           }
         }
 
@@ -1076,11 +1197,22 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
       }
       impactsRef.current = aliveImpacts;
 
+      if (battleFlashRef.current.timer > 0) {
+        const flash = battleFlashRef.current;
+        const alpha = flash.intensity * Math.min(1, flash.timer / 0.08);
+        ctx.fillStyle = `hsla(${flash.hue}, 100%, 65%, ${alpha})`;
+        ctx.fillRect(0, 0, w, h);
+        flash.timer = Math.max(0, flash.timer - dt);
+      }
+
       // HUD
       ctx.font = '9px JetBrains Mono';
       ctx.fillStyle = 'hsla(45, 50%, 60%, 0.5)';
       const active = stillAlive.filter(p => p.alive);
-      ctx.fillText(`🛩${active.filter(p => p.type === 'drone').length} 🚀${active.filter(p => p.type === 'missile').length} ⚡${active.filter(p => p.type === 'strike').length} ✈${active.filter(p => p.type === 'fighter').length} 🛡${active.filter(p => p.type === 'interceptor').length}`, 10, h - 8);
+      const represented = (type: ProjectileType) => active
+        .filter((projectile) => projectile.type === type)
+        .reduce((sum, projectile) => sum + (projectile.volleyWeight ?? 1), 0);
+      ctx.fillText(`🛩${represented('drone')} 🚀${represented('missile')} ⚡${represented('strike')} ✈${represented('fighter')} 🛡${represented('interceptor')}`, 10, h - 8);
 
       animRef.current = requestAnimationFrame(draw);
     };

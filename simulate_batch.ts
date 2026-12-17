@@ -9,6 +9,21 @@ interface ScenarioDefinition {
   initialUpgradeLevels?: Record<string, number>;
 }
 
+const counteredExponentialLevels: Record<string, number> = {
+  c_credit_engine: 35,
+  c_parallel_arsenals: 15,
+  c_multi_targeting: 3,
+  c_networked_defense: 35,
+  c_media_campaign: 10,
+  c_censorship: 8,
+  c_war_fatigue_resist: 5,
+  c_war_economy: 15,
+  r_distributed_industry: 15,
+  r_swarm_carriers: 15,
+  r_recursive_warheads: 15,
+  r_hydra_cells: 15,
+};
+
 const scenarios: ScenarioDefinition[] = [
   {
     name: 'Baseline',
@@ -63,22 +78,75 @@ const scenarios: ScenarioDefinition[] = [
   {
     name: 'Countered exponential',
     patch: {},
-    initialUpgradeLevels: {
-      c_credit_engine: 35,
-      c_parallel_arsenals: 15,
-      c_multi_targeting: 3,
-      c_networked_defense: 35,
-      c_media_campaign: 10,
-      c_censorship: 8,
-      c_war_fatigue_resist: 5,
-      c_war_economy: 15,
-      r_distributed_industry: 15,
-      r_swarm_carriers: 15,
-      r_recursive_warheads: 15,
-      r_hydra_cells: 15,
-    },
+    initialUpgradeLevels: counteredExponentialLevels,
   },
 ];
+
+if (process.env.SIM_MATRIX === 'true') {
+  const matrixCases = [
+    { name: 'Matrix Control', launch: 1, targeting: 3, reload: 1 },
+    { name: 'Matrix Throughput', launch: 3, targeting: 3, reload: 1 },
+    { name: 'Matrix Targeting', launch: 1, targeting: 8, reload: 1 },
+    { name: 'Matrix Mixed', launch: 3, targeting: 8, reload: 1 },
+    { name: 'Matrix Total Arsenal', launch: 7, targeting: 3, reload: 1 },
+    { name: 'Matrix Fast Reload', launch: 3, targeting: 8, reload: 0.5 },
+  ];
+
+  scenarios.push(...matrixCases.map((entry) => ({
+    name: entry.name,
+    patch: {
+      simulation: {
+        production: { minStrikeProductionTicks: entry.reload },
+        combat: { autoLaunchStrikesPerTick: entry.launch },
+      },
+    },
+    initialUpgradeLevels: {
+      ...counteredExponentialLevels,
+      c_multi_targeting: entry.targeting,
+    },
+  })));
+}
+
+if (process.env.SIM_POWER_MATRIX === 'true') {
+  const powerValues = (process.env.SIM_POWER_VALUES ?? '0.6,0.7,0.8,0.9,1')
+    .split(',')
+    .map((value) => Number(value.trim()))
+    .filter((value) => Number.isFinite(value) && value >= 0);
+  scenarios.push(...powerValues.map((strikePower) => ({
+    name: `Power ${strikePower.toFixed(3)}`,
+    patch: {
+      coalition: {
+        initial: { strikePower },
+      },
+      simulation: {
+        production: { minStrikeProductionTicks: 1 },
+        combat: { autoLaunchStrikesPerTick: 1 },
+      },
+    },
+    initialUpgradeLevels: counteredExponentialLevels,
+  })));
+}
+
+if (process.env.SIM_FINALIST === 'true') {
+  const strikePower = Number(process.env.SIM_FINALIST_POWER ?? 0.64);
+  const nuclearProgress = Number(process.env.SIM_FINALIST_NUCLEAR ?? 0.21);
+  scenarios.push({
+    name: 'Finalist',
+    patch: {
+      coalition: {
+        initial: { strikePower },
+      },
+      regime: {
+        nuclear: { progressPerTick: nuclearProgress },
+      },
+      simulation: {
+        production: { minStrikeProductionTicks: 1 },
+        combat: { autoLaunchStrikesPerTick: 1 },
+      },
+    },
+    initialUpgradeLevels: counteredExponentialLevels,
+  });
+}
 
 const gamesPerScenario = Number(process.env.SIM_GAMES ?? 100);
 const maxTicks = Number(process.env.SIM_TICKS ?? 2_000);

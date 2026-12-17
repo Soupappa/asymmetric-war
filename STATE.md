@@ -7,7 +7,7 @@ Mise à jour : 4 novembre 2026
 - Branche active : `feature/exponential-war-machine`.
 - Dernier commit local : `fb01466 fix duplicate soundtrack playback`.
 - Travail local validé mais **non poussé** à la demande d’Antoine.
-- Dernier jalon fonctionnel : playlist originale et lecteur musical unique, stable lors des rechargements à chaud.
+- Dernier jalon fonctionnel : Rookie Campaign complète en cinq missions, de la première frappe à l'opération combinée sous contrainte.
 - Le jeu reste jouable et le moteur tient les scénarios exponentiels, y compris à vitesse ×10.
 
 ## Jalon terminé — boucle exponentielle et passe de présentation
@@ -22,10 +22,27 @@ Mise à jour : 4 novembre 2026
 - Contrôles musique accessibles dans le prologue, l’écran titre, le briefing et le jeu ; `MUSIC ON/OFF` et piste suivante restent indépendants de `SFX ON/OFF`.
 - L’autoplay est tenté dès le prologue puis repris au premier geste utilisateur si le navigateur le bloque.
 
+## Jalon terminé — Rookie Campaign
+
+- Architecture de missions déclaratives ajoutée au moteur existant : paramètres propres, rôle imposé, commandes autorisées, progression observable et réussite/échec.
+- Entrée **Rookie Campaign** activée sur l'écran titre, avec progression sauvegardée localement et déblocage séquentiel.
+- Briefing pédagogique dédié, coach contextuel au-dessus du champ de bataille et mise en évidence du seul bouton utile ; les autres commandes restent visibles mais verrouillées.
+- Mission 01 **Premier feu** terminée : commander une frappe, observer sa production, la lancer puis suivre l'impact garanti sur une base.
+- Mission 02 **Le Bouclier** terminée : acheter un Patriot, déclencher une salve d'exercice de cinq missiles et observer cinq interceptions sans impact.
+- Mission 03 **Le Prix du feu** terminée : obligations, impôt, deux cycles de frappe, seuil de Hand Free et limite T90.
+- Mission 04 **Voir avant de frapper** terminée : radar, scan sectoriel, cible cachée, leurre et salve simultanée de trois missiles.
+- Mission 05 **Épreuve du feu** terminée : recherche Precision Guidance, financement, double Patriot, radar, scans alternés, sept missiles et trois bases à détruire avant T180.
+- Difficulté cumulative : chaque mission conserve les gestes déjà appris, réduit l'assistance et ajoute des critères simultanés de temps, renseignement, dette, soutien et saturation.
+- Paramètres expressifs mais déterministes : la recherche finale fait passer la précision de 35 % à 100 %, tandis que la victoire reste conditionnée par une préparation économique et défensive correcte.
+
 ## Validation
 
-- `npm test` : 11 tests réussis sur 11, dont 3 tests dédiés à l’ordre de la playlist.
+- `npm test` : 16 tests réussis sur 16, dont 5 tests moteur dédiés aux missions Rookie et 3 tests dédiés à l'ordre de la playlist.
 - `npm run build` : réussi.
+- `npx tsc --noEmit` : réussi.
+- Parcours E2E Chrome des cinq missions : réussi en 1 min 36, du menu jusqu'à l'épreuve finale.
+- ESLint ciblé sur les nouveaux fichiers de campagne et les tests E2E : réussi.
+- `npm run lint` reste non vert sur la dette existante du dépôt (44 erreurs, 18 avertissements) ; aucun des nouveaux fichiers de campagne n'est signalé.
 - Contrôle navigateur effectué sur le prologue, l’écran titre, le briefing et l’en-tête du jeu.
 - Le passage à la piste suivante et l’indépendance musique/SFX ont été vérifiés en situation.
 - Le bouton musique pilote un unique élément audio ; arrêt et rechargements successifs vérifiés sans doublon.
@@ -37,23 +54,25 @@ Mise à jour : 4 novembre 2026
 - `src/components/MusicControls.tsx` — contrôle musical partagé entre les écrans.
 - `public/music/` — cinq morceaux originaux d’Antoine.
 - `src/components/TitleScreen.tsx` et `src/index.css` — écran titre et composition visuelle.
+- `src/game/campaign.ts` — définitions, paramètres et critères de progression des missions Rookie.
+- `src/components/CampaignBriefing.tsx` et `CampaignCoach.tsx` — briefing, guidage contextuel et bilan de mission.
+- `src/test/campaign.test.ts` et `e2e/campaign.spec.ts` — validation moteur et parcours navigateur.
 
 ## Prochaines passes
 
-### 1. Rookie Campaign — prise en main progressive
-
-- Construire une suite de missions très courtes, chacune avec un objectif explicite et une seule notion nouvelle.
-- Masquer ou désactiver les commandes non encore introduites, puis les révéler mission après mission.
-- Introduire dans l’ordre : achat et lancement, défense/interception, économie, améliorations militaires, puis opérations avancées.
-- Conserver l’interface complète comme référence et retrancher les fonctions par mission, plutôt que fabriquer une seconde UI.
-
-### 2. Équilibrage — simulations par lots
+### 1. Équilibrage — simulations par lots
 
 - Séparer les scénarios fondés sur des **paramètres modifiés** de ceux qui démarrent avec des **upgrades/niveaux acquis**.
 - Constituer des lots reproductibles avec graines fixes et profils de départ représentatifs : débutant, standard, avancé et Trou Noir.
 - Mesurer durée, dépenses, métal détruit, débit offensif/défensif, franchissement des caps et issue de la partie.
 - Modifier une seule famille de paramètres à la fois, relancer exactement le même lot, puis comparer les écarts.
 - Priorité de fine tuning : rendre les déluges de missiles de très haut niveau rattrapables sans casser l’emballement exponentiel ni son propos pédagogique.
+
+### 2. Bêta — validation humaine
+
+- Faire jouer les cinq missions sans explication extérieure et relever les points de blocage, temps morts et contournements.
+- Tester ensuite une Escarmouche complète avec un joueur débutant puis un joueur expert.
+- Ajuster les textes, paramètres et seuils de mission à partir des comportements observés, sans réduire l'exigence de l'épreuve finale.
 
 ## Reprise locale
 

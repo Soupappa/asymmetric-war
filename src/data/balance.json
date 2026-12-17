@@ -1,7 +1,7 @@
 {
   "global": {
     "coalitionPibBase": 12000000000,
-    "militaryBaseCount": 20,
+    "militaryBaseCount": 35,
     "combatLogMaxEntries": 20,
     "percentScale": 100
   },
@@ -27,14 +27,14 @@
       "resilience": 6.25,
       "baseCost": 25,
       "droneProductionTime": 3,
-      "missileProductionTime": 8,
+      "missileProductionTime": 3,
       "droneCost": 8,
-      "missileCost": 25,
+      "missileCost": 12,
       "kamikazeMineCost": 30,
       "droneBias": 1,
       "missileBias": 1,
       "initialDroneStock": 50,
-      "initialMissileStock": 20
+      "initialMissileStock": 60
     },
     "economy": {
       "moneyRegenBase": 2,
@@ -91,13 +91,13 @@
     "initial": {
       "debtBreakdownTolerance": 10,
       "economy": 80,
-      "publicSupport": 40,
+      "publicSupport": 100,
       "handFree": 80,
       "strikeProductionTime": 2,
       "fighterProductionTime": 15,
-      "interceptorStock": 40,
-      "interceptorRechargeTime": 0.6,
-      "patriots": 10,
+      "interceptorStock": 48,
+      "interceptorRechargeTime": 3,
+      "patriots": 12,
       "patriotCost": 800,
       "miniguns": 8,
       "minigunCost": 400,
@@ -176,9 +176,9 @@
       "economyBoost": 5
     },
     "patriots": {
-      "interceptorsPerPatriot": 1,
-      "interceptorsGrantedOnPurchase": 1,
-      "minInterceptorReloadTicks": 4
+      "interceptorsPerPatriot": 4,
+      "interceptorsGrantedOnPurchase": 4,
+      "minInterceptorReloadTicks": 1
     },
     "fighterPatrol": {
       "returnTicks": 60,
@@ -195,7 +195,7 @@
       "strikeReloadTimeReductionPerLevel": 0.2,
       "fighterReloadTimeReductionPerLevel": 0.08,
       "minDroneProductionTicks": 1,
-      "minMissileProductionTicks": 2,
+      "minMissileProductionTicks": 1,
       "minStrikeProductionTicks": 1,
       "minFighterProductionTicks": 1
     },
@@ -238,9 +238,9 @@
       "interceptionSupportThreshold": 0.95,
       "interceptionSupportBonus": 0.05,
       "interceptionDeficitSquaredMultiplier": 5,
-      "missileImpactSupportMultiplier": 1.5,
-      "droneImpactSupportMultiplier": 0.2,
-      "naturalSupportDecayPerTick": 0.02,
+      "missileImpactSupportMultiplier": 0.3,
+      "droneImpactSupportMultiplier": 0.03,
+      "naturalSupportDecayPerTick": 0.001,
       "droneImpactFervor": 0.5,
       "missileImpactFervor": 2,
       "unscannedCivilianSupportLoss": 8,
@@ -495,8 +495,44 @@
       "branch": "War Falcon",
       "tier": 2,
       "researchTime": 14,
-      "interceptorBaseRechargeTime": 2,
-      "interceptorRechargeReductionPerLevel": 0.15
+      "interceptorBaseRechargeTime": 3,
+      "interceptorRechargeReductionPerLevel": 0.25
+    },
+    "c_credit_engine": {
+      "baseCost": 8000,
+      "costExponent": 1.26,
+      "maxLevel": 50,
+      "side": "coalition",
+      "branch": "Spin Doctor",
+      "tier": 4,
+      "researchTime": 12
+    },
+    "c_parallel_arsenals": {
+      "baseCost": 10000,
+      "costExponent": 1.27,
+      "maxLevel": 50,
+      "side": "coalition",
+      "branch": "War Falcon",
+      "tier": 4,
+      "researchTime": 12
+    },
+    "c_multi_targeting": {
+      "baseCost": 9000,
+      "costExponent": 1.26,
+      "maxLevel": 50,
+      "side": "coalition",
+      "branch": "War Falcon",
+      "tier": 4,
+      "researchTime": 12
+    },
+    "c_networked_defense": {
+      "baseCost": 9000,
+      "costExponent": 1.26,
+      "maxLevel": 50,
+      "side": "coalition",
+      "branch": "War Falcon",
+      "tier": 4,
+      "researchTime": 12
     },
     "r_propaganda": {
       "baseCost": 30,
@@ -724,6 +760,42 @@
       "branch": "Tactical Harassment",
       "tier": 1,
       "researchTime": 8
+    },
+    "r_distributed_industry": {
+      "baseCost": 180,
+      "costExponent": 1.24,
+      "maxLevel": 50,
+      "side": "regime",
+      "branch": "Supreme Leader",
+      "tier": 4,
+      "researchTime": 10
+    },
+    "r_swarm_carriers": {
+      "baseCost": 220,
+      "costExponent": 1.25,
+      "maxLevel": 50,
+      "side": "regime",
+      "branch": "Tactical Harassment",
+      "tier": 4,
+      "researchTime": 10
+    },
+    "r_recursive_warheads": {
+      "baseCost": 240,
+      "costExponent": 1.25,
+      "maxLevel": 50,
+      "side": "regime",
+      "branch": "Tactical Harassment",
+      "tier": 4,
+      "researchTime": 10
+    },
+    "r_hydra_cells": {
+      "baseCost": 260,
+      "costExponent": 1.25,
+      "maxLevel": 50,
+      "side": "regime",
+      "branch": "Tactical Harassment",
+      "tier": 4,
+      "researchTime": 10
     }
   }
 }

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { cn } from '@/lib/utils';
+import { BALANCE_TUNING_PRESETS, buildTuningPresetBalance } from '@/game/tuningPresets';
 
 type Path = string;
 
@@ -59,6 +60,7 @@ interface BalancePanelProps {
   balance: BalanceConfig;
   onChange: (next: BalanceConfig) => void;
   onRestart?: (next: BalanceConfig) => void;
+  onScenarioSelected?: (scenarioId: string | null) => void;
   className?: string;
   currentScenarioId?: string | null;
   scenarios: Scenario[];
@@ -156,7 +158,7 @@ function BalanceField({ path, val, onChange, isStarred, onToggleStar }: { path: 
   );
 }
 
-export default function BalancePanel({ balance, onChange, onRestart, className, currentScenarioId, scenarios, onScenariosChange }: BalancePanelProps) {
+export default function BalancePanel({ balance, onChange, onRestart, onScenarioSelected, className, currentScenarioId, scenarios, onScenariosChange }: BalancePanelProps) {
   const [openParams, setOpenParams] = useState(false);
   const [openScenarios, setOpenScenarios] = useState(false);
   const [presetName, setPresetName] = useState('');
@@ -251,7 +253,8 @@ export default function BalancePanel({ balance, onChange, onRestart, className, 
 
   const reset = useCallback(() => {
     onChange(cloneBalance(DEFAULT_BALANCE));
-  }, [onChange]);
+    onScenarioSelected?.(null);
+  }, [onChange, onScenarioSelected]);
 
   const clearStorageAndReload = useCallback(() => {
     clearBalanceStorage();
@@ -330,7 +333,10 @@ export default function BalancePanel({ balance, onChange, onRestart, className, 
                         {hasOverride && <span className="text-[8px] text-muted-foreground">Custom override saved</span>}
                       </div>
                       <div className="flex gap-1 flex-shrink-0">
-                        <Button type="button" variant="outline" size="sm" className="text-[9px] h-6 px-2" onClick={async () => onChange(await getDefaultConfig(DEFAULT_BALANCE, scenario.id))}>Load</Button>
+                        <Button type="button" variant="outline" size="sm" className="text-[9px] h-6 px-2" onClick={async () => {
+                          onChange(await getDefaultConfig(DEFAULT_BALANCE, scenario.id));
+                          onScenarioSelected?.(scenario.id);
+                        }}>Load</Button>
                         <Button type="button" variant="secondary" size="sm" className="text-[9px] h-6 px-2" onClick={() => handleSaveScenarioOverride(scenario.id)}>Save</Button>
                         {hasOverride && (
                           <Button type="button" variant="ghost" size="sm" className="text-[9px] h-6 px-2 text-warning" onClick={() => handleClearScenarioOverride(scenario.id)}>Clear</Button>
@@ -345,6 +351,35 @@ export default function BalancePanel({ balance, onChange, onRestart, className, 
 
             {/* Preset UI */}
             <div className="space-y-1">
+              <span className="text-[9px] text-primary font-bold uppercase tracking-tight ml-1">Presets testés · 100 IA</span>
+              <div className="flex flex-col gap-1.5 mt-2 bg-black/20 rounded p-1.5">
+                {BALANCE_TUNING_PRESETS.map((preset) => (
+                  <div key={preset.id} className="flex gap-2 items-start bg-secondary/30 px-2 py-2 rounded hover:bg-secondary/50 border border-transparent hover:border-primary/20">
+                    <div className="flex flex-col flex-1 min-w-0 gap-0.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-mono font-bold truncate" title={preset.name}>{preset.name}</span>
+                        {preset.id === 'guerre_longue_35' && <span className="text-[7px] bg-primary text-primary-foreground px-1 rounded uppercase shrink-0">Ancre</span>}
+                      </div>
+                      <span className="text-[8px] text-muted-foreground leading-tight">{preset.description}</span>
+                      <span className="text-[8px] text-primary/80 font-mono leading-tight">{preset.result}</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="text-[9px] h-6 px-2 shrink-0"
+                      onClick={() => {
+                        onChange(buildTuningPresetBalance(preset));
+                        onScenarioSelected?.(null);
+                      }}
+                    >
+                      Load
+                    </Button>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-3 mt-3 border-t border-border/50">
               <span className="text-[9px] text-primary font-bold uppercase tracking-tight ml-1">My Presets</span>
               <div className="flex gap-2 items-center mt-2">
                 <Input type="text" placeholder="Preset name..." className="h-7 text-[10px] flex-1" value={presetName} onChange={(e) => setPresetName(e.target.value)} />
@@ -364,7 +399,10 @@ export default function BalancePanel({ balance, onChange, onRestart, className, 
                       <div className="flex gap-1 flex-shrink-0">
                         <Button type="button" variant="outline" size="sm" className="text-[9px] h-6 px-2" onClick={() => {
                             const p = presets[name];
-                            if (p) onChange(mergeBalance(DEFAULT_BALANCE, p));
+                            if (p) {
+                              onChange(mergeBalance(DEFAULT_BALANCE, p));
+                              onScenarioSelected?.(null);
+                            }
                           }}>Load</Button>
                         <Button type="button" variant="secondary" size="sm" className="text-[9px] h-6 px-2" onClick={async () => {
                             await savePreset(name, balance);
@@ -383,6 +421,7 @@ export default function BalancePanel({ balance, onChange, onRestart, className, 
                   ))}
                 </div>
               )}
+              </div>
             </div>
           </div>
         )}

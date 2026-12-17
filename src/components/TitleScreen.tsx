@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { Scenario } from '../game/scenarios';
+import { CAMPAIGN_MISSIONS, type CampaignMissionId } from '../game/campaign';
 import { HeroBattlefieldCanvas } from './HeroBattlefieldCanvas';
 import { MusicControls } from './MusicControls';
 
 interface TitleScreenProps {
   scenarios: Scenario[];
+  completedCampaignMissions: CampaignMissionId[];
+  onStartCampaign: (missionId: CampaignMissionId) => void;
   onStartSkirmish: () => void;
   onStartScenario: (scenarioId: string) => void;
 }
@@ -108,7 +111,14 @@ const TitleCostLedger: React.FC = () => {
   );
 };
 
-export const TitleScreen: React.FC<TitleScreenProps> = ({ scenarios, onStartSkirmish, onStartScenario }) => {
+export const TitleScreen: React.FC<TitleScreenProps> = ({
+  scenarios,
+  completedCampaignMissions,
+  onStartCampaign,
+  onStartSkirmish,
+  onStartScenario,
+}) => {
+  const [showCampaign, setShowCampaign] = useState(false);
   const [showScenarios, setShowScenarios] = useState(false);
   const playableScenarios = useMemo(() => scenarios.filter((scenario) => scenario.id !== 'default_skirmish'), [scenarios]);
 
@@ -145,22 +155,54 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({ scenarios, onStartSkir
             <p>DIFFERENT GOALS — SAME WASTE</p>
           </header>
           <nav className="title-modes" aria-label="Modes de jeu">
-          <button className="title-mode title-mode-rookie" disabled title="La campagne guidée arrive lors de la prochaine passe">
+          <button
+            className={`title-mode title-mode-rookie ${showCampaign ? 'is-open' : ''}`}
+            onClick={() => {
+              setShowCampaign((open) => !open);
+              setShowScenarios(false);
+            }}
+          >
             <span className="title-mode-index">01</span>
-            <span className="title-mode-copy"><b>ROOKIE CAMPAIGN</b><small>Guided escalation · coming next</small></span>
-            <span className="title-mode-state">SOON</span>
+            <span className="title-mode-copy"><b>ROOKIE CAMPAIGN</b><small>Cinq missions · difficulté progressive</small></span>
+            <span className="title-mode-arrow">{showCampaign ? '×' : '▶'}</span>
           </button>
           <button className="title-mode title-mode-skirmish" onClick={onStartSkirmish}>
             <span className="title-mode-index">02</span>
             <span className="title-mode-copy"><b>ESCARMOUCHE</b><small>Full command · standard balance</small></span>
             <span className="title-mode-arrow">▶</span>
           </button>
-          <button className={`title-mode title-mode-scenarios ${showScenarios ? 'is-open' : ''}`} onClick={() => setShowScenarios((open) => !open)}>
+          <button className={`title-mode title-mode-scenarios ${showScenarios ? 'is-open' : ''}`} onClick={() => {
+            setShowScenarios((open) => !open);
+            setShowCampaign(false);
+          }}>
             <span className="title-mode-index">03</span>
             <span className="title-mode-copy"><b>SCÉNARIOS</b><small>Preset crises · acquired war machines</small></span>
             <span className="title-mode-arrow">{showScenarios ? '×' : '+'}</span>
           </button>
           </nav>
+          <div className={`title-scenario-drawer title-campaign-drawer ${showCampaign ? 'is-open' : ''}`} aria-hidden={!showCampaign}>
+          <div className="title-scenario-header"><span>ROOKIE TRAINING</span><small>{completedCampaignMissions.length.toString().padStart(2, '0')} / {CAMPAIGN_MISSIONS.length.toString().padStart(2, '0')} COMPLETE</small></div>
+          <div className="title-scenario-list">
+            {CAMPAIGN_MISSIONS.map((mission, index) => {
+              const unlocked = index === 0 || completedCampaignMissions.includes(CAMPAIGN_MISSIONS[index - 1].id);
+              const complete = completedCampaignMissions.includes(mission.id);
+              return (
+                <button
+                  key={mission.id}
+                  onClick={() => unlocked && onStartCampaign(mission.id)}
+                  disabled={!unlocked}
+                  tabIndex={showCampaign ? 0 : -1}
+                  className={complete ? 'is-complete' : ''}
+                >
+                  <span className="title-scenario-icon">{unlocked ? (complete ? '✓' : mission.number) : '🔒'}</span>
+                  <span className="title-scenario-copy"><b>{mission.name}</b><small>{mission.subtitle} — {mission.objective}</small></span>
+                  <span className={`title-scenario-difficulty ${complete ? 'is-easy' : ''}`}>{complete ? 'DONE' : unlocked ? 'ROOKIE' : 'LOCKED'}</span>
+                  <i>{String(mission.number).padStart(2, '0')}</i>
+                </button>
+              );
+            })}
+          </div>
+          </div>
           <div className={`title-scenario-drawer ${showScenarios ? 'is-open' : ''}`} aria-hidden={!showScenarios}>
           <div className="title-scenario-header"><span>SELECT A CRISIS</span><small>{playableScenarios.length.toString().padStart(2, '0')} OPERATIONAL FILES</small></div>
           <div className="title-scenario-list">

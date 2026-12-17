@@ -33,7 +33,13 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
     icon: '🕳️',
     coalitionStrength: 'Crédit perpétuel et défense en réseau',
     regimeStrength: 'Industrie distribuée et essaims récursifs',
-    config: {},
+    config: {
+      coalition: {
+        initial: {
+          strikePower: 0.5,
+        } as any,
+      } as any,
+    },
     initialUpgradeLevels: {
       c_credit_engine: 35,
       c_parallel_arsenals: 15,

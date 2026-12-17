@@ -957,7 +957,69 @@
 .title-mode-copy small { color: rgba(204,198,176,.4); font-size: 7px; line-height: 1.45; }
 .title-mode-arrow { min-width:22px;padding:5px 4px;border:1px solid #716421;color:#f1d35d;background:#17170d;font:10px var(--font-display);text-align:center; }
 .title-mode-state { padding: 3px 4px; border: 1px solid rgba(255,255,255,.13); color: rgba(255,255,255,.32); font-size: 6px; }
-.title-mode-rookie { opacity: .55; }
+.title-mode-rookie { opacity: 1; border-color:#477ca9;background:repeating-linear-gradient(0deg,#101923 0 7px,#091017 7px 9px); }
+.title-mode-rookie.is-open { border-color:#6eb7ee;box-shadow:inset 0 0 0 2px #050707,inset 5px 0 0 rgba(77,163,226,.22),0 7px 0 #020303; }
+.title-campaign-drawer .title-scenario-list button { border-color:rgba(77,163,226,.3); }
+.title-campaign-drawer .title-scenario-list button:hover:not(:disabled) { border-color:#6eb7ee;background:rgba(77,163,226,.1); }
+.title-campaign-drawer .title-scenario-list button:disabled { cursor:not-allowed;filter:grayscale(1);opacity:.35; }
+.title-campaign-drawer .title-scenario-list button.is-complete { border-color:rgba(94,214,137,.42); }
+
+/* Rookie campaign */
+.campaign-briefing { position:fixed;inset:0;z-index:180;display:grid;place-items:center;overflow:auto;padding:clamp(18px,4vw,54px);color:#e9e4cf;background:radial-gradient(circle at 50% 30%,rgba(38,83,118,.26),transparent 42%),#070a0d;font-family:var(--font-mono); }
+.campaign-briefing-grid { position:absolute;inset:0;opacity:.2;background-image:linear-gradient(rgba(87,158,211,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(87,158,211,.18) 1px,transparent 1px);background-size:32px 32px;mask-image:linear-gradient(to bottom,black,transparent 90%); }
+.campaign-briefing-card { position:relative;width:min(850px,96vw);border:2px solid #477ca9;background:linear-gradient(145deg,rgba(13,24,34,.97),rgba(5,8,11,.98));box-shadow:0 0 0 4px #050709,0 24px 80px rgba(0,0,0,.7),inset 0 0 60px rgba(52,128,184,.06); }
+.campaign-briefing-card::before { content:'';position:absolute;inset:6px;border:1px solid rgba(110,183,238,.12);pointer-events:none; }
+.campaign-briefing-card>header { display:flex;justify-content:space-between;gap:20px;padding:12px 18px;border-bottom:1px solid rgba(110,183,238,.28);color:#75bced;background:rgba(38,108,158,.1);font:8px var(--font-pixel);letter-spacing:.08em; }
+.campaign-briefing-card>header b { color:#7f8b91; }
+.campaign-briefing-title { padding:30px 34px 22px;border-bottom:1px solid rgba(255,255,255,.08); }
+.campaign-briefing-title small { color:#75bced;text-transform:uppercase;letter-spacing:.25em;font-size:10px; }
+.campaign-briefing-title h1 { margin:8px 0 10px;color:#f4e7a5;font:clamp(34px,6vw,68px)/.95 var(--font-display);letter-spacing:.08em;text-shadow:4px 4px 0 #172333; }
+.campaign-briefing-title p { max-width:680px;color:#d9d2b9;font-size:14px;line-height:1.7; }
+.campaign-briefing-body { display:grid;grid-template-columns:1.2fr .8fr;gap:18px;padding:24px 34px; }
+.campaign-briefing-body article { padding:16px;border-left:3px solid #477ca9;background:rgba(255,255,255,.025); }
+.campaign-briefing-body article span,.campaign-briefing-body>ol::before { display:block;margin-bottom:8px;color:#75bced;font:7px var(--font-pixel);letter-spacing:.08em; }
+.campaign-briefing-body article p { color:#b8b9b0;font-size:12px;line-height:1.65; }
+.campaign-briefing-body article.is-objective { border-left-color:#d6b956;background:rgba(214,185,86,.055); }
+.campaign-briefing-body article.is-objective span { color:#d6b956; }
+.campaign-briefing-body article.is-objective strong { color:#f2e7b3;font-size:15px;line-height:1.5; }
+.campaign-briefing-body ol { grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;list-style:none;counter-reset:none; }
+.campaign-briefing-body li { display:flex;gap:10px;align-items:flex-start;padding:13px;border:1px solid rgba(110,183,238,.18);background:#080d11;color:#aaa;font-size:10px;line-height:1.55; }
+.campaign-briefing-body li b { display:grid;flex:0 0 24px;height:24px;place-items:center;border:1px solid #477ca9;color:#75bced;font:8px var(--font-pixel); }
+.campaign-briefing-card>footer { display:flex;justify-content:flex-end;gap:10px;padding:16px 34px;border-top:1px solid rgba(255,255,255,.08); }
+.campaign-briefing-card>footer button,.campaign-result button { padding:11px 16px;border:1px solid #52606a;color:#aeb7bc;background:#0a0e11;font:7px var(--font-pixel);letter-spacing:.05em; }
+.campaign-briefing-card>footer button:hover,.campaign-result button:hover { border-color:#d6b956;color:#f0d66b; }
+.campaign-briefing-card>footer button.is-primary,.campaign-result button.is-primary { border-color:#6eb7ee;color:#dff3ff;background:#17344a;box-shadow:inset 0 -4px 0 rgba(0,0,0,.28); }
+
+.campaign-coach { position:fixed;z-index:140;top:58px;left:50%;width:min(520px,calc(100vw - 590px));min-width:390px;transform:translateX(-50%);border:2px solid #477ca9;color:#d9e8f2;background:rgba(5,12,18,.96);box-shadow:0 6px 0 #020405,0 14px 45px rgba(0,0,0,.58),inset 0 0 30px rgba(70,148,205,.08);font-family:var(--font-mono); }
+.campaign-coach>header { display:flex;justify-content:space-between;padding:8px 11px;border-bottom:1px solid rgba(110,183,238,.25);color:#75bced;background:rgba(47,118,170,.12);font:7px var(--font-pixel); }
+.campaign-coach-progress { display:flex;gap:4px;padding:8px 11px 0; }
+.campaign-coach-progress i { height:3px;flex:1;background:#252d32; }
+.campaign-coach-progress i.is-active { background:#6eb7ee;box-shadow:0 0 8px rgba(110,183,238,.6); }
+.campaign-coach h2 { margin:9px 12px 4px;color:#f2e7b3;font:11px var(--font-display);letter-spacing:.08em; }
+.campaign-coach>p { margin:0 12px 8px;color:#e0e3df;font-size:11px;line-height:1.5; }
+.campaign-coach-metric { margin:0 12px 8px;padding:6px 8px;border:1px solid rgba(244,223,114,.32);color:#f4df72;background:rgba(244,223,114,.06);font:7px var(--font-pixel);line-height:1.55;text-align:center; }
+.campaign-coach details { margin:0 12px 8px;border-left:2px solid #344957;padding-left:9px;color:#9da8ad;font-size:9px;line-height:1.5; }
+.campaign-coach summary { cursor:pointer;color:#75bced;font:6px var(--font-pixel); }
+.campaign-coach details p { margin-top:5px; }
+.campaign-coach>strong { display:block;padding:7px 12px;color:#071018;background:#6eb7ee;text-align:center;font:7px var(--font-pixel);animation:campaignCue 1.15s steps(2,end) infinite; }
+@keyframes campaignCue { 50% { background:#d6b956; } }
+.campaign-action-focus { position:relative!important;z-index:3!important;border-color:#f4df72!important;box-shadow:0 0 0 2px #101820,0 0 18px rgba(244,223,114,.95)!important;animation:campaignAction 900ms steps(2,end) infinite!important; }
+@keyframes campaignAction { 50% { filter:brightness(1.65);transform:translateY(-1px); } }
+
+.campaign-result { position:fixed;inset:0;z-index:250;display:grid;place-items:center;padding:24px;background:rgba(2,5,7,.88);backdrop-filter:blur(7px); }
+.campaign-result section { width:min(620px,95vw);padding:30px;border:2px solid #6eb7ee;color:#e8edf0;background:#091018;box-shadow:0 0 0 5px #030506,0 30px 90px #000;text-align:center;font-family:var(--font-mono); }
+.campaign-result.is-failure section { border-color:#d76054; }
+.campaign-result section>span { color:#75bced;font:7px var(--font-pixel); }
+.campaign-result h2 { margin:14px 0;color:#f4e7a5;font:32px var(--font-display);letter-spacing:.09em; }
+.campaign-result p { max-width:500px;margin:0 auto 18px;color:#c8cecf;font-size:13px;line-height:1.65; }
+.campaign-result blockquote { margin:18px 0;padding:14px;border-block:1px solid rgba(110,183,238,.25);color:#75bced;font-size:11px;line-height:1.6; }
+.campaign-result section>div { display:flex;justify-content:center;gap:8px;flex-wrap:wrap; }
+
+@media (max-width: 1050px) {
+  .campaign-coach { top:54px;width:min(520px,92vw);min-width:0; }
+  .campaign-briefing-body { grid-template-columns:1fr; }
+  .campaign-briefing-body ol { grid-template-columns:1fr; }
+}
 .title-mode-skirmish { border-color:#8d792d;background:repeating-linear-gradient(0deg,#17170e 0 7px,#0d100d 7px 9px); }
 .title-mode-scenarios.is-open { border-color: #d6b956; background: rgba(214,185,86,.1); }
 

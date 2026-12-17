@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { GameState, PlayerRole, UpgradeDef } from '../game/types';
-import type { BalanceConfig } from '../game/balance';
+import { cloneBalance, mergeBalance, type BalanceConfig } from '../game/balance';
 import {
   createInitialState, gameTick, canAffordUpgrade, startResearch,
   buyPatriot, buyMinigun, buildRadar, buyStrike, buyFighter,
@@ -22,6 +22,18 @@ import { TutorialOverlay } from './TutorialOverlay';
 import { getCoalitionIndustrialProfile, getNextMilestone, getRegimeIndustrialProfile } from '../game/industrial';
 import { TitleScreen } from './TitleScreen';
 import { MusicControls } from './MusicControls';
+import {
+  CAMPAIGN_MISSIONS,
+  evaluateCampaignProgress,
+  getCampaignMission,
+  isCampaignActionAvailable,
+  isCampaignUpgradeAllowed,
+  prepareCampaignState,
+  type CampaignAction,
+  type CampaignMissionId,
+} from '../game/campaign';
+import { CampaignBriefing } from './CampaignBriefing';
+import { CampaignCoach } from './CampaignCoach';
 
 const formatCompact = (value: number): string => Intl.NumberFormat('en', {
   notation: 'compact',
@@ -81,7 +93,8 @@ const StockDisplay: React.FC<{ label: string; stock: number; producing: boolean;
   onResearch: (id: string) => void;
   side: 'coalition' | 'regime';
   disabled?: boolean;
-}> = ({ upgradeId, state, balance, upgrades, onResearch, side, disabled: externalDisabled }) => {
+  highlight?: boolean;
+}> = ({ upgradeId, state, balance, upgrades, onResearch, side, disabled: externalDisabled, highlight }) => {
   const upgrade = upgrades.find((u) => u.id === upgradeId)!;
   const u = state.upgrades[upgradeId];
   const level = u?.level ?? 0;
@@ -109,7 +122,7 @@ const StockDisplay: React.FC<{ label: string; stock: number; producing: boolean;
         side === 'coalition' 
           ? (level > 0 ? 'bg-coalition/10 border-coalition/40' : 'bg-secondary/20 border-border/40')
           : (level > 0 ? 'bg-regime/10 border-regime/40' : 'bg-secondary/20 border-border/40')
-      } ${(!affordable || maxed || researching || locked || externalDisabled) ? 'opacity-70 grayscale-[0.3]' : 'hover:border-primary/60 hover:translate-x-0.5'}`}
+      } ${(!affordable || maxed || researching || locked || externalDisabled) ? 'opacity-70 grayscale-[0.3]' : 'hover:border-primary/60 hover:translate-x-0.5'} ${highlight ? 'campaign-action-focus' : ''}`}
       disabled={!affordable || maxed || researching || locked || externalDisabled}
       onClick={() => onResearch(upgradeId)}
     >
@@ -259,7 +272,19 @@ export default function GameDashboard() {
   const [adminInput, setAdminInput] = useState('');
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [selectedScenario, setSelectedScenario] = useState<string | null>(null);
+  const [activeMissionId, setActiveMissionId] = useState<CampaignMissionId | null>(null);
+  const [completedCampaignMissions, setCompletedCampaignMissions] = useState<CampaignMissionId[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('asymmetric-war-campaign-complete') ?? '[]');
+      return Array.isArray(saved)
+        ? saved.filter((id): id is CampaignMissionId => CAMPAIGN_MISSIONS.some((mission) => mission.id === id))
+        : [];
+    } catch {
+      return [];
+    }
+  });
   const [muted, setMuted] = useState(false);
+  const activeMission = useMemo(() => getCampaignMission(activeMissionId), [activeMissionId]);
 
   useEffect(() => {
     void music.start();
@@ -295,6 +320,27 @@ export default function GameDashboard() {
     setBalance(newConfig);
     setState(createInitialState(newConfig, undefined, scenario?.initialUpgradeLevels));
     setSelectedScenario(scenarioId);
+    setActiveMissionId(null);
+    setShowIntro(true);
+  };
+
+  const handleStartCampaign = async (missionId: CampaignMissionId) => {
+    const mission = getCampaignMission(missionId);
+    if (!mission) return;
+    sounds.play('click');
+    void music.start();
+    const base = await loadMergedBalance();
+    const missionBalance = mergeBalance(cloneBalance(base), mission.config);
+    const initialState = prepareCampaignState(missionId, createInitialState(missionBalance, mission.seed));
+    initialState.role = mission.role;
+    initialState.running = false;
+    setBalance(missionBalance);
+    setState(initialState);
+    setSelectedScenario(null);
+    setActiveMissionId(missionId);
+    setShowTutorial(false);
+    setActiveCoalitionDoctrine(missionId === 'war_machine' ? 'War Falcon' : 'SPIN DOCTOR');
+    setGameStarted(false);
     setShowIntro(true);
   };
 
@@ -366,8 +412,13 @@ export default function GameDashboard() {
 
   const handleResearch = (id: string) => {
     if (!balance) return;
+    if (activeMission && !isCampaignUpgradeAllowed(activeMission, id)) return;
     sounds.play('scan');
-    setState(prev => prev ? startResearch(prev, balance, id) : null);
+    setState(prev => {
+      if (!prev) return null;
+      const next = startResearch(prev, balance, id);
+      return activeMission?.id === 'war_machine' ? { ...next, running: true } : next;
+    });
   };
   
   const handleAction = (fn: any, ...args: any[]) => {
@@ -375,12 +426,27 @@ export default function GameDashboard() {
     let sound: any = 'click';
     if (fn.name === 'publicTax' || fn.name === 'issueBonds' || fn.name === 'activateFearBusiness') sound = 'finance';
     sounds.play(sound);
-    setState(prev => prev ? fn(prev, balance, ...args) : null);
+    setState(prev => {
+      if (!prev) return null;
+      let next = fn(prev, balance, ...args);
+      if (activeMission && fn === buyStrike && next.coalition.strikeStock.producing) {
+        next = { ...next, running: true };
+      }
+      if (activeMission?.id === 'the_shield' && fn === buyPatriot && prev.coalition.patriots === 0 && next.coalition.patriots > 0) {
+        next = regimeLaunchMissiles(next, 5);
+        next = { ...next, running: true };
+      }
+      return next;
+    });
   };
 
   const handleStrike = (count: number) => {
     sounds.play('launch_strike');
-    setState(prev => prev ? launchStrikes(prev, count) : null);
+    setState(prev => {
+      if (!prev) return null;
+      const next = launchStrikes(prev, count);
+      return activeMission ? { ...next, running: true } : next;
+    });
   };
 
   const handleFighters = (count: number) => {
@@ -399,7 +465,17 @@ export default function GameDashboard() {
   const handleScan = () => {
     if (!balance) return;
     sounds.play('scan');
-    setState(prev => prev ? activateScan(prev, balance) : null);
+    setState(prev => {
+      if (!prev) return null;
+      let next = activateScan(prev, balance);
+      const scanStarted = !prev.coalition.scanActive && next.coalition.scanActive;
+      const waveSize = activeMission?.id === 'eyes_on_target' ? 3 : activeMission?.id === 'war_machine' ? 7 : 0;
+      if (scanStarted && waveSize > 0 && !prev.milestones.campaign_wave_launched) {
+        next = regimeLaunchMissiles(next, waveSize);
+        next.milestones.campaign_wave_launched = true;
+      }
+      return activeMission ? { ...next, running: true } : next;
+    });
   };
 
   const setRole = (role: PlayerRole) => {
@@ -442,6 +518,8 @@ export default function GameDashboard() {
     const newConfig = await loadMergedBalance();
     setBalance(newConfig);
     setState(createInitialState(newConfig));
+    setActiveMissionId(null);
+    setSelectedScenario(null);
     setGameStarted(false);
     setShowIntro(false);
   };
@@ -537,6 +615,50 @@ export default function GameDashboard() {
     setShowTutorial(false);
   }, []);
 
+  const campaignProgress = useMemo(
+    () => activeMissionId && state ? evaluateCampaignProgress(activeMissionId, state) : null,
+    [activeMissionId, state],
+  );
+
+  useEffect(() => {
+    if (!activeMissionId || campaignProgress?.outcome !== 'success') return;
+    sounds.play('victory');
+    setState((current) => current && current.running ? { ...current, running: false } : current);
+    setCompletedCampaignMissions((current) => {
+      if (current.includes(activeMissionId)) return current;
+      const next = [...current, activeMissionId];
+      localStorage.setItem('asymmetric-war-campaign-complete', JSON.stringify(next));
+      return next;
+    });
+  }, [activeMissionId, campaignProgress?.outcome]);
+
+  useEffect(() => {
+    if (campaignProgress?.outcome !== 'failure') return;
+    sounds.play('defeat');
+    setState((current) => current && current.running ? { ...current, running: false } : current);
+  }, [campaignProgress?.outcome]);
+
+  const returnToMenu = async () => {
+    const nextBalance = await loadMergedBalance();
+    setBalance(nextBalance);
+    setState(createInitialState(nextBalance));
+    setActiveMissionId(null);
+    setSelectedScenario(null);
+    setGameStarted(false);
+    setShowIntro(false);
+  };
+
+  const retryCampaignMission = () => {
+    if (activeMissionId) void handleStartCampaign(activeMissionId);
+  };
+
+  const startNextCampaignMission = () => {
+    if (!activeMissionId) return;
+    const index = CAMPAIGN_MISSIONS.findIndex((mission) => mission.id === activeMissionId);
+    const next = CAMPAIGN_MISSIONS[index + 1];
+    if (next) void handleStartCampaign(next.id);
+  };
+
   useEffect(() => {
     if (!state) return;
     if (intervalRef.current) clearInterval(intervalRef.current);
@@ -553,6 +675,11 @@ export default function GameDashboard() {
 
   const canPlayCoalition = state.role === 'coalition' || state.role === 'both';
   const canPlayRegime = state.role === 'regime' || state.role === 'both';
+  const campaignActionEnabled = (action: CampaignAction) => isCampaignActionAvailable(
+    activeMission,
+    campaignProgress?.step ?? 0,
+    action,
+  );
 
   const regimeUpgrades = upgrades.filter(u => u.side === 'regime');
   const coalitionUpgrades = upgrades.filter(u => u.side === 'coalition');
@@ -604,6 +731,8 @@ export default function GameDashboard() {
     return (
       <TitleScreen
         scenarios={scenarios}
+        completedCampaignMissions={completedCampaignMissions}
+        onStartCampaign={(missionId) => void handleStartCampaign(missionId)}
         onStartSkirmish={() => handleStartGame(null)}
         onStartScenario={(scenarioId) => handleStartGame(scenarioId)}
       />
@@ -611,6 +740,15 @@ export default function GameDashboard() {
   }
 
   if (showIntro) {
+    if (activeMission) {
+      return (
+        <CampaignBriefing
+          mission={activeMission}
+          onStart={handleFinishIntro}
+          onBack={() => void returnToMenu()}
+        />
+      );
+    }
     return <IntroSequence onComplete={handleFinishIntro} />;
   }
 
@@ -618,10 +756,61 @@ export default function GameDashboard() {
     <div className="min-h-screen bg-background scanline relative">
       {/* Hidden Admin Trigger - Top Left Dot */}
       <button 
-        onClick={() => setShowAdminLogin(true)}
+        onClick={() => {
+          if (isAdmin) setIsAdmin(false);
+          else setShowAdminLogin(true);
+        }}
         className="absolute top-0 left-0 w-4 h-4 opacity-0 hover:opacity-10 z-[100] cursor-default bg-white"
-        title="Admin Terminal"
+        title={isAdmin ? 'Close Admin Terminal' : 'Admin Terminal'}
+        aria-label={isAdmin ? 'Close balance controls' : 'Open balance controls'}
       />
+
+      {showAdminLogin && !isAdmin && (
+        <div
+          className="fixed inset-0 bg-black/90 backdrop-blur-xl z-[200] flex items-center justify-center p-6 text-foreground"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="admin-protocol-title"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setShowAdminLogin(false);
+          }}
+        >
+          <form
+            className="w-80 p-8 border-2 border-primary/40 bg-card space-y-6 shadow-[0_0_40px_rgba(255,191,0,0.15)]"
+            onSubmit={(event) => {
+              event.preventDefault();
+              checkAdmin();
+            }}
+          >
+            <div className="text-center space-y-2">
+              <h3 id="admin-protocol-title" className="text-xs text-primary font-pixel uppercase">Admin Protocol</h3>
+              <p className="text-[9px] text-muted-foreground">INPUT CLEARANCE CODE</p>
+            </div>
+            <input
+              type="password"
+              autoFocus
+              value={adminInput}
+              onChange={(event) => setAdminInput(event.target.value)}
+              className="w-full bg-black border border-primary/20 p-2 text-center font-mono text-primary outline-none focus:border-primary/60"
+              placeholder="********"
+              aria-label="Clearance code"
+            />
+            <div className="flex gap-2">
+              <button type="submit" className="flex-1 py-2 bg-primary/20 border border-primary/40 text-primary text-[10px] font-bold hover:bg-primary/40">UNLOCK</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAdminLogin(false);
+                  setAdminInput('');
+                }}
+                className="flex-1 py-2 border border-border text-muted-foreground text-[10px] font-bold hover:text-foreground"
+              >
+                CANCEL
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Header */}
       <header className="border-b border-border px-4 py-2 flex items-center justify-between">
@@ -637,7 +826,7 @@ export default function GameDashboard() {
         <div className="flex items-center gap-2">
           <div className="flex gap-1" data-tutorial="tutorial-role-select">
             {(['coalition', 'regime', 'both', 'observer'] as PlayerRole[]).map(role => (
-              <button key={role} onClick={() => setRole(role)}
+              <button key={role} onClick={() => setRole(role)} disabled={Boolean(activeMission)}
                 title={role === 'observer' ? 'Watch AI vs AI' : role === 'both' ? 'Manual control for both sides' : `Play as ${role}, AI controls the other`}
                 className={`px-3 py-1 text-[10px] uppercase font-display tracking-widest rounded-sm border transition-all ${
                   state.role === role 
@@ -651,7 +840,7 @@ export default function GameDashboard() {
           <div className="w-px h-5 bg-border" />
           <div className="flex gap-1">
             {[1, 2, 5, 10].map(s => (
-              <button key={s} onClick={() => updateSpeed(s)}
+              <button key={s} onClick={() => updateSpeed(s)} disabled={Boolean(activeMission && (s > 2 || !campaignActionEnabled('speed')))}
                 className={`px-2 py-1 text-[10px] rounded-sm border transition-colors ${
                   state.speed === s ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:border-primary/30'
                 }`}>{s}x</button>
@@ -665,12 +854,12 @@ export default function GameDashboard() {
             {muted ? 'SFX OFF' : 'SFX ON'}
           </button>
           <MusicControls />
-          <button onClick={toggleGame}
+          <button onClick={toggleGame} disabled={!campaignActionEnabled('run')}
             className={`px-3 py-1 text-xs rounded-sm border font-display tracking-wider transition-colors ${
               state.running ? 'border-regime bg-regime/10 text-regime' : 'border-success bg-success/10 text-success-foreground'
             }`}>{state.running ? '■ PAUSE' : '▶ RUN'}</button>
-          <button onClick={resetGame} className="px-3 py-1 text-xs rounded-sm border border-border text-muted-foreground hover:border-primary/30 font-display tracking-wider">↺</button>
-          <button onClick={() => setShowTutorial(true)}
+          <button onClick={activeMission ? retryCampaignMission : resetGame} className="px-3 py-1 text-xs rounded-sm border border-border text-muted-foreground hover:border-primary/30 font-display tracking-wider">↺</button>
+          <button onClick={() => setShowTutorial(true)} disabled={Boolean(activeMission)}
             className="px-3 py-1 text-xs rounded-sm border border-primary/40 text-primary/60 hover:border-primary hover:text-primary font-display tracking-wider transition-colors">
             ? HELP
           </button>
@@ -680,6 +869,20 @@ export default function GameDashboard() {
 
       {/* Tutorial Overlay */}
       {showTutorial && <TutorialOverlay onComplete={handleTutorialComplete} />}
+
+      {activeMission && campaignProgress && (
+        <CampaignCoach
+          mission={activeMission}
+          step={campaignProgress.step}
+          outcome={campaignProgress.outcome}
+          summary={campaignProgress.summary}
+          detail={campaignProgress.detail}
+          onRetry={retryCampaignMission}
+          onNext={startNextCampaignMission}
+          onMenu={() => void returnToMenu()}
+          hasNext={CAMPAIGN_MISSIONS.some((mission) => mission.number === activeMission.number + 1)}
+        />
+      )}
 
       {/* Game Over */}
       {state.gameOver && (
@@ -744,13 +947,21 @@ export default function GameDashboard() {
                 progress={state.coalition.strikeStock.productionProgress} time={effectiveStrikeTime} side="coalition" />
               <div className="stock-command-labels stock-command-labels-coalition"><span>Buy / produce</span><span>Launch</span></div>
               <div className="stock-command-row">
-                <MicroBtn wide side="coalition" onClick={() => handleAction(buyStrike)} disabled={!canPlayCoalition} title={`Order ${coalitionIndustrial.strikeBatch} strikes; adds $${(auto.strikeOrderDebt * coalitionIndustrial.strikeBatch).toLocaleString()} debt`}>
+                <MicroBtn wide side="coalition" onClick={() => handleAction(buyStrike)} disabled={!canPlayCoalition || !campaignActionEnabled('buy-strike')} className={(
+                  (activeMission?.id === 'first_fire' && campaignProgress?.step === 0)
+                  || (activeMission?.id === 'cost_of_war' && campaignProgress?.step === 2)
+                  || (activeMission?.id === 'eyes_on_target' && campaignProgress?.step === 2)
+                ) ? 'campaign-action-focus' : ''} title={`Order ${coalitionIndustrial.strikeBatch} strikes; adds $${(auto.strikeOrderDebt * coalitionIndustrial.strikeBatch).toLocaleString()} debt`}>
                   ↓{coalitionIndustrial.strikeBatch} <span>+$ {formatCompact(auto.strikeOrderDebt * coalitionIndustrial.strikeBatch)}</span>
                 </MicroBtn>
-                <MicroBtn side="coalition" active={state.coalition.strikeStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'strike')} title="Automatic strike orders">A↓</MicroBtn>
-                <MicroBtn kind="launch" className="stock-command-launch-start" side="coalition" onClick={() => handleStrike(1)} disabled={!canPlayCoalition || state.coalition.strikeStock.stock < 1} title="Fire one strike">⚡1</MicroBtn>
-                <MicroBtn kind="launch" side="coalition" onClick={() => handleStrike(5)} disabled={!canPlayCoalition || state.coalition.strikeStock.stock < 5} title="Fire five strikes">×5</MicroBtn>
-                <MicroBtn kind="launch" side="coalition" active={state.coalition.strikeStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'strike')} title="Automatic strike launch">A↑</MicroBtn>
+                <MicroBtn side="coalition" active={state.coalition.strikeStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'strike')} disabled={Boolean(activeMission)} title="Automatic strike orders">A↓</MicroBtn>
+                <MicroBtn kind="launch" className={`stock-command-launch-start ${(
+                  (activeMission?.id === 'first_fire' && campaignProgress?.step === 2)
+                  || (activeMission?.id === 'cost_of_war' && campaignProgress?.step === 3 && state.coalition.strikeStock.stock > 0)
+                  || (activeMission?.id === 'eyes_on_target' && campaignProgress?.step === 3)
+                ) ? 'campaign-action-focus' : ''}`} side="coalition" onClick={() => handleStrike(1)} disabled={!canPlayCoalition || !campaignActionEnabled('launch-strike') || state.coalition.strikeStock.stock < 1} title="Fire one strike">⚡1</MicroBtn>
+                <MicroBtn kind="launch" side="coalition" onClick={() => handleStrike(5)} disabled={Boolean(activeMission) || !canPlayCoalition || state.coalition.strikeStock.stock < 5} title="Fire five strikes">×5</MicroBtn>
+                <MicroBtn kind="launch" side="coalition" active={state.coalition.strikeStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'strike')} disabled={Boolean(activeMission)} title="Automatic strike launch">A↑</MicroBtn>
               </div>
 
               <div className="border-t border-border mt-2 pt-2" />
@@ -758,13 +969,13 @@ export default function GameDashboard() {
                 progress={state.coalition.fighterStock.productionProgress} time={effectiveFighterTime} side="coalition" />
               <div className="stock-command-labels stock-command-labels-coalition"><span>Buy / produce</span><span>Launch</span></div>
               <div className="stock-command-row">
-                <MicroBtn wide side="coalition" onClick={() => handleAction(buyFighter)} disabled={!canPlayCoalition} title={`Order ${coalitionIndustrial.fighterBatch} fighters; adds $${(auto.fighterOrderDebt * coalitionIndustrial.fighterBatch).toLocaleString()} debt`}>
+                <MicroBtn wide side="coalition" onClick={() => handleAction(buyFighter)} disabled={Boolean(activeMission) || !canPlayCoalition} title={`Order ${coalitionIndustrial.fighterBatch} fighters; adds $${(auto.fighterOrderDebt * coalitionIndustrial.fighterBatch).toLocaleString()} debt`}>
                   ↓{coalitionIndustrial.fighterBatch} <span>+$ {formatCompact(auto.fighterOrderDebt * coalitionIndustrial.fighterBatch)}</span>
                 </MicroBtn>
-                <MicroBtn side="coalition" active={state.coalition.fighterStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'fighter')} title="Automatic fighter orders">A↓</MicroBtn>
-                <MicroBtn kind="launch" className="stock-command-launch-start" side="coalition" onClick={() => handleFighters(2)} disabled={!canPlayCoalition || state.coalition.fighterStock.stock < 2} title="Send two fighters on patrol">🚁2</MicroBtn>
-                <MicroBtn kind="launch" side="coalition" onClick={() => handleFighters(5)} disabled={!canPlayCoalition || state.coalition.fighterStock.stock < 5} title="Send five fighters on patrol">×5</MicroBtn>
-                <MicroBtn kind="launch" side="coalition" active={state.coalition.fighterStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'fighter')} title="Automatic fighter patrols">A↑</MicroBtn>
+                <MicroBtn side="coalition" active={state.coalition.fighterStock.autoBuy} onClick={() => canPlayCoalition && toggleAutoBuy('coalition', 'fighter')} disabled={Boolean(activeMission)} title="Automatic fighter orders">A↓</MicroBtn>
+                <MicroBtn kind="launch" className="stock-command-launch-start" side="coalition" onClick={() => handleFighters(2)} disabled={Boolean(activeMission) || !canPlayCoalition || state.coalition.fighterStock.stock < 2} title="Send two fighters on patrol">🚁2</MicroBtn>
+                <MicroBtn kind="launch" side="coalition" onClick={() => handleFighters(5)} disabled={Boolean(activeMission) || !canPlayCoalition || state.coalition.fighterStock.stock < 5} title="Send five fighters on patrol">×5</MicroBtn>
+                <MicroBtn kind="launch" side="coalition" active={state.coalition.fighterStock.autoLaunch} onClick={() => canPlayCoalition && toggleAutoLaunch('coalition', 'fighter')} disabled={Boolean(activeMission)} title="Automatic fighter patrols">A↑</MicroBtn>
               </div>
 
               {state.coalition.flyingFighters.length > 0 && (
@@ -784,26 +995,38 @@ export default function GameDashboard() {
                 </div>
               )}
               <div className="command-grid">
-                <ActionBtn onClick={() => handleAction(issueBonds)} disabled={!canPlayCoalition} side="coalition" className="command-tile" title={`Treasury bonds: +$${bonds.debtAmount.toLocaleString()} debt, +${bonds.incomePerTick} income/t, +${bonds.economyBoost} economy`}>
+                <ActionBtn onClick={() => handleAction(issueBonds)} disabled={!canPlayCoalition || !campaignActionEnabled('issue-bonds')} side="coalition" className={`command-tile ${(
+                  (activeMission?.id === 'cost_of_war' && campaignProgress?.step === 0)
+                  || (activeMission?.id === 'war_machine' && campaignProgress?.step === 2 && state.coalition.incomePerTick <= 0)
+                ) ? 'campaign-action-focus' : ''}`} title={`Treasury bonds: +$${bonds.debtAmount.toLocaleString()} debt, +${bonds.incomePerTick} income/t, +${bonds.economyBoost} economy`}>
                   <span className="command-icon">📜</span><span>Bonds</span><small>+$ {formatCompact(bonds.debtAmount)}</small>
                 </ActionBtn>
-                <ActionBtn onClick={() => handleAction(publicTax)} disabled={!canPlayCoalition} side="coalition" className="command-tile" title={`Public tax: -$${tax.debtReduction.toLocaleString()} debt, -${tax.publicSupportLoss} support; permanent economic derivative`}>
+                <ActionBtn onClick={() => handleAction(publicTax)} disabled={!canPlayCoalition || !campaignActionEnabled('public-tax')} side="coalition" className={`command-tile ${activeMission?.id === 'cost_of_war' && campaignProgress?.step === 1 ? 'campaign-action-focus' : ''}`} title={`Public tax: -$${tax.debtReduction.toLocaleString()} debt, -${tax.publicSupportLoss} support; permanent economic derivative`}>
                   <span className="command-icon">💰</span><span>Tax</span><small>−$ {formatCompact(tax.debtReduction)} · −{tax.publicSupportLoss}♥</small>
                 </ActionBtn>
-                <ActionBtn onClick={handleScan} disabled={!canPlayCoalition || !state.coalition.scanAvailable || state.coalition.scanActive || state.regime.radarLockdownActive} side="coalition" className="command-tile" title="Reveal hidden bases; consecutive scans become more expensive">
+                <ActionBtn onClick={handleScan} disabled={!canPlayCoalition || !campaignActionEnabled('scan') || !state.coalition.scanAvailable || state.coalition.scanActive || state.regime.radarLockdownActive} side="coalition" className={`command-tile ${(
+                  (activeMission?.id === 'eyes_on_target' && campaignProgress?.step === 1)
+                  || (activeMission?.id === 'war_machine' && campaignProgress?.step === 3)
+                ) ? 'campaign-action-focus' : ''}`} title="Reveal hidden bases; consecutive scans become more expensive">
                   <span className="command-icon">🔍</span><span>{state.regime.radarLockdownActive ? 'Jammed' : state.coalition.scanActive ? `${state.coalition.scanTimer}t` : 'Scan'}</span><small>+$ {formatCompact(scanCost)} {state.coalition.scanConsecutiveCount > 0 ? `· ×${state.coalition.scanConsecutiveCount}` : ''}</small>
                 </ActionBtn>
-                <ActionBtn onClick={() => handleAction(buyPatriot)} disabled={!canPlayCoalition} side="coalition" className="command-tile" title="Buy a Patriot battery and its interceptors">
+                <ActionBtn onClick={() => handleAction(buyPatriot)} disabled={!canPlayCoalition || !campaignActionEnabled('buy-patriot')} side="coalition" className={`command-tile ${(
+                  (activeMission?.id === 'the_shield' && campaignProgress?.step === 0)
+                  || (activeMission?.id === 'war_machine' && campaignProgress?.step === 2 && state.coalition.patriots < 2)
+                ) ? 'campaign-action-focus' : ''}`} title="Buy a Patriot battery and its interceptors">
                   <span className="command-icon">🛡</span><span>Patriot <b>{state.coalition.patriots}</b></span><small>+$ {formatCompact(state.coalition.patriotCost)}</small>
                 </ActionBtn>
-                <ActionBtn onClick={() => handleAction(buyMinigun)} disabled={!canPlayCoalition} side="coalition" className="command-tile" title="Buy a close-range Minigun defense">
+                <ActionBtn onClick={() => handleAction(buyMinigun)} disabled={Boolean(activeMission) || !canPlayCoalition} side="coalition" className="command-tile" title="Buy a close-range Minigun defense">
                   <span className="command-icon">🔫</span><span>Minigun <b>{state.coalition.miniguns}</b></span><small>+$ {formatCompact(state.coalition.minigunCost)}</small>
                 </ActionBtn>
-                <ActionBtn onClick={() => handleAction(buildRadar)} disabled={!canPlayCoalition} side="coalition" className="command-tile" title="Build a radar and extend the visible battlefield">
+                <ActionBtn onClick={() => handleAction(buildRadar)} disabled={!canPlayCoalition || !campaignActionEnabled('build-radar')} side="coalition" className={`command-tile ${(
+                  (activeMission?.id === 'eyes_on_target' && campaignProgress?.step === 0)
+                  || (activeMission?.id === 'war_machine' && campaignProgress?.step === 2 && state.coalition.radarSpots < 1)
+                ) ? 'campaign-action-focus' : ''}`} title="Build a radar and extend the visible battlefield">
                   <span className="command-icon">📡</span><span>Radar <b>{state.coalition.radarSpots}</b></span><small>+$ {formatCompact(state.coalition.radarSpotCost)}</small>
                 </ActionBtn>
                 {state.coalition.fearBusinessAvailable && (
-                  <ActionBtn onClick={() => handleAction(activateFearBusiness)} disabled={!canPlayCoalition} side="coalition" className="command-tile command-tile-wide" title={`Fear Business: sell stocks x${fear.salePriceMultiplier}, +${fear.economyBoost} economy and x${fear.fearMultiplier} scan bonus for ${fear.activeTicks} ticks`}>
+                  <ActionBtn onClick={() => handleAction(activateFearBusiness)} disabled={Boolean(activeMission) || !canPlayCoalition} side="coalition" className="command-tile command-tile-wide" title={`Fear Business: sell stocks x${fear.salePriceMultiplier}, +${fear.economyBoost} economy and x${fear.fearMultiplier} scan bonus for ${fear.activeTicks} ticks`}>
                     <span className="command-icon">💀</span><span>Fear Business</span><small>{state.coalition.fearBusinessActive ? `${state.coalition.fearBusinessTimer}t` : `×${fear.fearMultiplier} intel`}</small>
                   </ActionBtn>
                 )}
@@ -839,7 +1062,17 @@ export default function GameDashboard() {
                     return a.tier - b.tier;
                   })
                   .map(u => (
-                    <ResearchButton key={u.id} upgradeId={u.id} state={state} balance={balance} upgrades={upgrades} onResearch={handleResearch} side="coalition" disabled={!canPlayCoalition} />
+                    <ResearchButton
+                      key={u.id}
+                      upgradeId={u.id}
+                      state={state}
+                      balance={balance}
+                      upgrades={upgrades}
+                      onResearch={handleResearch}
+                      side="coalition"
+                      disabled={!canPlayCoalition || !campaignActionEnabled('research-upgrade') || !isCampaignUpgradeAllowed(activeMission, u.id)}
+                      highlight={activeMission?.id === 'war_machine' && campaignProgress?.step === 0 && u.id === 'c_precision'}
+                    />
                   ))}
               </div>
             </Panel>
@@ -1131,15 +1364,24 @@ export default function GameDashboard() {
           <BalancePanel
             balance={balance}
             scenarios={scenarios}
+            currentScenarioId={selectedScenario}
             onScenariosChange={setScenarios}
+            onScenarioSelected={setSelectedScenario}
             onChange={(next) => setBalance(next)}
             onRestart={async (next) => {
               await saveBalanceToStorage(next);
               const b = await loadMergedBalance();
+              const scenario = scenarios.find((candidate) => candidate.id === selectedScenario);
+              const nextState = createInitialState(b, undefined, scenario?.initialUpgradeLevels);
+              nextState.role = state.role;
+              nextState.speed = state.speed;
               setBalance(b);
-              setState(createInitialState(b));
-              setGameStarted(false);
+              setState(nextState);
+              setActiveMissionId(null);
+              setShowTutorial(false);
+              setGameStarted(true);
               setShowIntro(false);
+              setIsAdmin(false);
             }}
           />
         </div>
