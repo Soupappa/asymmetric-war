@@ -1,3 +1,4 @@
+import shippedOverrides from '@/data/overrides.json';
 import { cloneBalance, mergeBalance, type BalanceConfig, type BalancePatch } from './balance';
 import { fetchJsonData, saveJsonData } from '@/lib/api';
 
@@ -451,7 +452,7 @@ export async function saveScenarios(scenarios: Scenario[]): Promise<void> {
 
 export async function getScenarioOverrides(): Promise<Record<string, BalancePatch>> {
   const data = await fetchJsonData<Record<string, BalancePatch>>('overrides');
-  return data || {};
+  return data ?? (import.meta.env.PROD ? { ...shippedOverrides } as Record<string, BalancePatch> : {});
 }
 
 export async function saveScenarioOverride(scenarioId: string, config: BalancePatch): Promise<void> {

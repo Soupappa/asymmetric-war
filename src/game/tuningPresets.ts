@@ -1,5 +1,5 @@
-import liveBalance from '@/data/balance.json';
-import { cloneBalance, DEFAULT_BALANCE, mergeBalance, type BalanceConfig } from './balance';
+import { mergeBalance, type BalanceConfig } from './balance';
+import { createShippedBalance } from './balanceStorage';
 
 export interface TuningPreset {
   id: string;
@@ -246,9 +246,7 @@ export const BALANCE_TUNING_PRESETS: TuningPreset[] = [
   },
 ];
 
-const TUNING_BASE_BALANCE = mergeBalance(cloneBalance(DEFAULT_BALANCE), liveBalance);
-
 export function buildTuningPresetBalance(preset: TuningPreset): BalanceConfig {
-  return mergeBalance(cloneBalance(TUNING_BASE_BALANCE), preset.config);
+  return mergeBalance(createShippedBalance(), preset.config);
 }
 

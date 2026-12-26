@@ -137,6 +137,7 @@ function BalanceField({ path, val, onChange, isStarred, onToggleStar }: { path: 
         <Input
           type="number"
           step="any"
+          aria-label={path}
           className="h-7 text-[10px] font-mono w-28 shrink-0"
           value={text}
           onChange={handleChange}
@@ -165,7 +166,7 @@ export default function BalancePanel({ balance, onChange, onRestart, onScenarioS
   const [presetName, setPresetName] = useState('');
   const [newScenarioName, setNewScenarioName] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [presets, setPresets] = useState<Record<string, Partial<BalanceConfig>>>({});
+  const [presets, setPresets] = useState<Record<string, BalancePatch>>({});
   const [scenarioOverrides, setScenarioOverrides] = useState<Record<string, BalancePatch>>({});
   const paths = useMemo(() => collectNumberPaths(balance), [balance]);
 
@@ -261,12 +262,12 @@ export default function BalancePanel({ balance, onChange, onRestart, onScenarioS
     onScenarioSelected?.(null);
   }, [onChange, onScenarioSelected]);
 
-  const clearStorageAndReload = useCallback(() => {
-    clearBalanceStorage();
+  const clearStorageAndReload = useCallback(async () => {
+    await clearBalanceStorage();
     window.location.reload();
   }, []);
 
-  const exportJson = useCallback((data: BalanceConfig | Partial<BalanceConfig>, name: string) => {
+  const exportJson = useCallback((data: BalancePatch, name: string) => {
     const json = JSON.stringify(data, null, 2);
     const blob = new Blob([json], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -359,7 +360,7 @@ export default function BalancePanel({ balance, onChange, onRestart, onScenarioS
               <span className="text-[9px] text-primary font-bold uppercase tracking-tight ml-1">Presets testés · 100 IA</span>
               <div className="flex flex-col gap-1.5 mt-2 bg-black/20 rounded p-1.5">
                 {BALANCE_TUNING_PRESETS.map((preset) => (
-                  <div key={preset.id} className="flex gap-2 items-start bg-secondary/30 px-2 py-2 rounded hover:bg-secondary/50 border border-transparent hover:border-primary/20">
+                  <div key={preset.id} role="group" aria-label={preset.name} className="flex gap-2 items-start bg-secondary/30 px-2 py-2 rounded hover:bg-secondary/50 border border-transparent hover:border-primary/20">
                     <div className="flex flex-col flex-1 min-w-0 gap-0.5">
                       <div className="flex items-center gap-1.5">
                         <span className="text-[10px] font-mono font-bold truncate" title={preset.name}>{preset.name}</span>

@@ -1353,12 +1353,11 @@ export default function GameDashboard() {
             onChange={(next) => setBalance(next)}
             onRestart={async (next) => {
               await saveBalanceToStorage(next);
-              const b = await loadMergedBalance();
               const scenario = scenarios.find((candidate) => candidate.id === selectedScenario);
-              const nextState = createInitialState(b, undefined, scenario?.initialUpgradeLevels);
+              const nextState = createInitialState(next, undefined, scenario?.initialUpgradeLevels);
               nextState.role = state.role;
               nextState.speed = state.speed;
-              setBalance(b);
+              setBalance(next);
               setState(nextState);
               setActiveMissionId(null);
               setShowTutorial(false);

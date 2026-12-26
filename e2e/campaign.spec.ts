@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test.use({ viewport: { width: 1600, height: 1000 } });
 
 test('plays the five rookie missions end to end', async ({ page }) => {
-  await page.goto('http://127.0.0.1:8083/');
+  await page.goto('/');
   await page.getByRole('button', { name: 'SKIP PROLOGUE' }).click();
 
   await page.getByRole('button', { name: /ROOKIE CAMPAIGN/ }).click();
