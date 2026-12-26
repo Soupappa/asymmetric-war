@@ -53,7 +53,7 @@ export function runRegimeAI(state: GameState, balance: BalanceConfig): GameState
   if (r.baseBuildQueue.length < maxQueue && r.money > (s.regime.baseCost + minMoneyBuffer)) {
     // Allocate 60% to bases, 40% reserved for units
     const spendable = r.money * 0.6;
-    let buildPower = Math.floor(spendable / (s.regime.baseCost + 2));
+    const buildPower = Math.floor(spendable / (s.regime.baseCost + 2));
     for (let i = 0; i < Math.min(buildPower, maxQueue - r.baseBuildQueue.length); i++) {
       const type = nextRandom(s) < 0.7 ? 'military' : 'fake';
       s = regimeBuildBase(s, balance, type);

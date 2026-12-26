@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { sounds } from '../lib/soundUtils';
 import { HeroBattlefieldCanvas } from './HeroBattlefieldCanvas';
 import { MusicControls } from './MusicControls';
@@ -9,11 +9,11 @@ export const OpeningSequence: React.FC<{ onComplete: () => void }> = ({ onComple
   const [phase, setPhase] = useState<OpeningPhase>('launch');
   const completed = useRef(false);
 
-  const finish = () => {
+  const finish = useCallback(() => {
     if (completed.current) return;
     completed.current = true;
     onComplete();
-  };
+  }, [onComplete]);
 
   useEffect(() => {
     sounds.play('launch_missile');
@@ -28,7 +28,7 @@ export const OpeningSequence: React.FC<{ onComplete: () => void }> = ({ onComple
       window.setTimeout(finish, 7600),
     ];
     return () => timers.forEach(window.clearTimeout);
-  }, []);
+  }, [finish]);
 
   return (
     <div className={`opening-sequence opening-phase-${phase}`}>

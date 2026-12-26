@@ -45,6 +45,7 @@ test('plays the five rookie missions end to end', async ({ page }) => {
   await page.getByRole('button', { name: /MISSION SUIVANTE/ }).click();
   await expect(page.getByRole('heading', { name: 'VOIR AVANT DE FRAPPER' })).toBeVisible();
   await page.getByRole('button', { name: /ENTRER SUR LE TERRAIN/ }).click();
+  await page.getByRole('button', { name: '2x', exact: true }).click();
   await page.getByTitle('Build a radar and extend the visible battlefield').click();
   await page.getByTitle(/Reveal hidden bases/).click();
   await page.getByTitle(/Order .* strikes/).click();
@@ -55,6 +56,7 @@ test('plays the five rookie missions end to end', async ({ page }) => {
   await page.getByRole('button', { name: /MISSION SUIVANTE/ }).click();
   await expect(page.getByRole('heading', { name: 'ÉPREUVE DU FEU' })).toBeVisible();
   await page.getByRole('button', { name: /ENTRER SUR LE TERRAIN/ }).click();
+  await page.getByRole('button', { name: '2x', exact: true }).click();
   await page.getByRole('button', { name: /Precision Guidance/ }).click();
   await expect(page.getByText('3. PRÉPARE L’OPÉRATION')).toBeVisible({ timeout: 10_000 });
   await page.getByTitle(/Treasury bonds/).click();

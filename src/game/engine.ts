@@ -796,7 +796,7 @@ export function gameTick(prev: GameState, balance: BalanceConfig): GameState {
   r.fervor = Math.min(re.fervorCap, r.fervor + arrivingDroneImpacts * sc.droneImpactFervor + arrivingMissileImpacts * sc.missileImpactFervor); r.totalDroneImpacts += arrivingDroneImpacts; r.totalMissileImpacts += arrivingMissileImpacts;
 
   let basesDestroyed = 0;
-  let civilianHits = 0;
+  const civilianHits = 0;
   let fakeBasesHit = 0;
   let radarsDestroyed = 0;
 

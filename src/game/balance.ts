@@ -285,6 +285,10 @@ export interface BalanceConfig {
   upgrades: Record<string, UpgradeBalanceEntry>;
 }
 
+type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
+
+export type BalancePatch = DeepPartial<BalanceConfig>;
+
 export const DEFAULT_BALANCE: BalanceConfig = {
   global: {
     coalitionPibBase: 500_000,

@@ -9,7 +9,7 @@ export async function fetchJsonData<T>(file: string): Promise<T | null> {
   }
 }
 
-export async function saveJsonData(file: string, data: any): Promise<boolean> {
+export async function saveJsonData(file: string, data: unknown): Promise<boolean> {
   try {
     const res = await fetch(`/api/data/${file}`, {
       method: 'POST',

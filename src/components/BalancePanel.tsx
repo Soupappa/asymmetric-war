@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import type { BalanceConfig } from '@/game/balance';
 import { DEFAULT_BALANCE, cloneBalance, mergeBalance } from '@/game/balance';
+import type { BalancePatch } from '@/game/balance';
 import { clearBalanceStorage, loadPresets, savePreset, deletePreset } from '@/game/balanceStorage';
 import { saveScenarioOverride, getScenarioOverrides, clearScenarioOverride, getDefaultConfig, Scenario, saveScenarios } from '@/game/scenarios';
 import { Button } from '@/components/ui/button';
@@ -165,7 +166,7 @@ export default function BalancePanel({ balance, onChange, onRestart, onScenarioS
   const [newScenarioName, setNewScenarioName] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [presets, setPresets] = useState<Record<string, Partial<BalanceConfig>>>({});
-  const [scenarioOverrides, setScenarioOverrides] = useState<Record<string, Partial<BalanceConfig>>>({});
+  const [scenarioOverrides, setScenarioOverrides] = useState<Record<string, BalancePatch>>({});
   const paths = useMemo(() => collectNumberPaths(balance), [balance]);
 
   React.useEffect(() => {
@@ -187,7 +188,11 @@ export default function BalancePanel({ balance, onChange, onRestart, onScenarioS
       const next = new Set(prev);
       if (next.has(path)) next.delete(path);
       else next.add(path);
-      try { localStorage.setItem('asymmetric-war-starred', JSON.stringify(Array.from(next))); } catch {}
+      try {
+        localStorage.setItem('asymmetric-war-starred', JSON.stringify(Array.from(next)));
+      } catch {
+        // Keep the new favorites in memory when local storage is unavailable.
+      }
       return next;
     });
   }, []);
@@ -227,7 +232,7 @@ export default function BalancePanel({ balance, onChange, onRestart, onScenarioS
       icon: '⚙️',
       coalitionStrength: 'Custom',
       regimeStrength: 'Custom',
-      config: JSON.parse(JSON.stringify(balance)), // Snapshot current state
+      config: cloneBalance(balance),
     };
     const next = [...scenarios, newScen];
     onScenariosChange(next);

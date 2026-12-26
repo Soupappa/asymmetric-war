@@ -1,4 +1,4 @@
-import { BalanceConfig } from './balance';
+import { cloneBalance, mergeBalance, type BalanceConfig, type BalancePatch } from './balance';
 import { fetchJsonData, saveJsonData } from '@/lib/api';
 
 export interface Scenario {
@@ -9,7 +9,7 @@ export interface Scenario {
   icon: string;
   coalitionStrength: string;
   regimeStrength: string;
-  config: Partial<BalanceConfig>;
+  config: BalancePatch;
   /** Optional starting point for scenarios that demonstrate an advanced war machine. */
   initialUpgradeLevels?: Record<string, number>;
 }
@@ -37,8 +37,8 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
       coalition: {
         initial: {
           strikePower: 0.5,
-        } as any,
-      } as any,
+        },
+      },
     },
     initialUpgradeLevels: {
       c_credit_engine: 35,
@@ -86,7 +86,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           handFree: 80,
           patriotCost: 800,
           minigunCost: 400,
-        } as any
+        }
       }
     }
   },
@@ -124,15 +124,15 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           strikeProductionTime: 80,
           fighterProductionTime: 30,
           fogOfWarLimit: 0.30,
-        } as any,
+        },
         patriots: {
           interceptorsPerPatriot: 5,
           interceptorsGrantedOnPurchase: 5,
           minInterceptorReloadTicks: 1,
-        } as any,
+        },
         scan: {
           activeTicks: 10,
-        } as any,
+        },
       },
       regime: {
         initial: {
@@ -147,23 +147,23 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           missileCost: 25,
           droneBias: 0.45,
           missileBias: 2.4,
-        } as any,
+        },
         economy: {
           moneyRegenBase: 2.2,
           moneyRegenPerAliveBase: 0.05,
           dispersionPerBase: 0.35,
           dispersionPerBurialLevel: 0.8,
           fervorDecay: 0.12,
-        } as any,
+        },
         radarLockdown: {
           activeTicks: 14,
           cooldownTicks: 24,
-        } as any,
+        },
       },
       simulation: {
         upgrades: {
           carpetSupportPenaltyPerLevel: 0,
-        } as any,
+        },
         combat: {
           missileImpactSupportMultiplier: 18,
           droneImpactSupportMultiplier: 0.04,
@@ -171,7 +171,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           interceptionDeficitSquaredMultiplier: 12,
           autoLaunchMaxMissiles: 4,
           autoLaunchMaxDrones: 3,
-        } as any,
+        },
       },
     }
   },
@@ -201,7 +201,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           initialFighterStock: 4,
           patriots: 4,
           miniguns: 3,
-        } as any
+        }
       },
       regime: {
         initial: {
@@ -214,7 +214,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           missileCost: 30,
           initialDroneStock: 8,
           initialMissileStock: 2,
-        } as any,
+        },
         economy: {
           fervorDecay: 2.5,
           fervorCap: 60,
@@ -231,7 +231,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           volunteerArmyFervorThreshold: 50,
           volunteerArmyFreeRatePerLevel: 0.02,
           kamikazeEconomyPenaltyPerMine: 5,
-        } as any,
+        },
         build: {
           civilianCostMultiplier: 0.5,
           fakeCostMultiplier: 0.3,
@@ -241,7 +241,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           civilianBuildTicks: 350,
           fakeBuildTicks: 200,
           minBuildTicks: 100,
-        } as any
+        }
       }
     }
   },
@@ -272,7 +272,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           initialFighterStock: 2,
           strikeProductionTime: 30,
           fighterProductionTime: 35,
-        } as any
+        }
       },
       regime: {
         initial: {
@@ -285,7 +285,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           missileCost: 15,
           initialDroneStock: 80,
           initialMissileStock: 30,
-        } as any,
+        },
         economy: {
           moneyRegenBase: 14,
           oilShippingIncomePerLevel: 6,
@@ -302,7 +302,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           volunteerArmyFervorThreshold: 50,
           volunteerArmyFreeRatePerLevel: 0.02,
           kamikazeEconomyPenaltyPerMine: 5,
-        } as any
+        }
       }
     }
   },
@@ -338,7 +338,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           patriots: 5,
           miniguns: 4,
           interceptorRechargeTime: 2,
-        } as any
+        }
       },
       regime: {
         initial: {
@@ -349,7 +349,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           initialMissileStock: 8,
           droneProductionTime: 12,
           missileProductionTime: 30,
-        } as any,
+        },
         economy: {
           fervorDecay: 0.4,
           fervorCap: 100,
@@ -366,7 +366,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           volunteerArmyFervorThreshold: 50,
           volunteerArmyFreeRatePerLevel: 0.02,
           kamikazeEconomyPenaltyPerMine: 5,
-        } as any
+        }
       }
     }
   },
@@ -398,13 +398,13 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           patriotCost: 5000,
           minigunCost: 3000,
           radarSpotCost: 4000,
-        } as any,
+        },
         bonds: {
           debtAmount: 250,
           incomePerTick: 4,
           toleranceBonus: 3,
           economyBoost: 8,
-        } as any
+        }
       },
       regime: {
         initial: {
@@ -417,7 +417,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           missileProductionTime: 45,
           initialDroneStock: 5,
           initialMissileStock: 2,
-        } as any,
+        },
         economy: {
           moneyRegenBase: 2,
           oilShippingIncomePerLevel: 10,
@@ -434,7 +434,7 @@ export const DEFAULT_SCENARIOS: Scenario[] = [
           volunteerArmyFervorThreshold: 50,
           volunteerArmyFreeRatePerLevel: 0.02,
           kamikazeEconomyPenaltyPerMine: 5,
-        } as any
+        }
       }
     }
   },
@@ -449,12 +449,12 @@ export async function saveScenarios(scenarios: Scenario[]): Promise<void> {
   await saveJsonData('scenarios', scenarios);
 }
 
-export async function getScenarioOverrides(): Promise<Record<string, Partial<BalanceConfig>>> {
-  const data = await fetchJsonData<Record<string, Partial<BalanceConfig>>>('overrides');
+export async function getScenarioOverrides(): Promise<Record<string, BalancePatch>> {
+  const data = await fetchJsonData<Record<string, BalancePatch>>('overrides');
   return data || {};
 }
 
-export async function saveScenarioOverride(scenarioId: string, config: Partial<BalanceConfig>): Promise<void> {
+export async function saveScenarioOverride(scenarioId: string, config: BalancePatch): Promise<void> {
   const overrides = await getScenarioOverrides();
   overrides[scenarioId] = config;
   await saveJsonData('overrides', overrides);
@@ -475,22 +475,6 @@ export async function getDefaultConfig(base: BalanceConfig, scenarioId?: string)
   const overrides = await getScenarioOverrides();
   const override = overrides[scenarioId] || {};
 
-  // Deep merge target
-  const merged = JSON.parse(JSON.stringify(base));
-  const applyConfig = (target: any, source: any) => {
-    if (!source) return;
-    for (const key in source) {
-      if (typeof source[key] === 'object' && source[key] !== null && !Array.isArray(source[key])) {
-        if (!target[key]) target[key] = {};
-        applyConfig(target[key], source[key]);
-      } else {
-        target[key] = source[key];
-      }
-    }
-  };
-
-  applyConfig(merged, scenario.config);
-  applyConfig(merged, override);
-  
-  return merged;
+  const configured = mergeBalance(cloneBalance(base), scenario.config);
+  return mergeBalance(configured, override);
 }

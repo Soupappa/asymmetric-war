@@ -257,7 +257,6 @@ export default function GameDashboard() {
   const [activeCoalitionDoctrine, setActiveCoalitionDoctrine] = useState<string>('SPIN DOCTOR');
   const [activeRegimeDoctrine, setActiveRegimeDoctrine] = useState<string>('INDOCRINATION');
   const upgrades = useMemo(() => balance ? getUpgrades(balance) : [], [balance]);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const battlefieldRef = useRef<BattlefieldHandle>(null);
 
   const [announcements, setAnnouncements] = useState<{ id: number; text: string }[]>([]);
@@ -267,6 +266,7 @@ export default function GameDashboard() {
   // V14 - Retro Experience & Scenarios States
   const [gameStarted, setGameStarted] = useState(false);
   const [showOpening, setShowOpening] = useState(true);
+  const finishOpening = useCallback(() => setShowOpening(false), []);
   const [showIntro, setShowIntro] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [adminInput, setAdminInput] = useState('');
@@ -360,9 +360,8 @@ export default function GameDashboard() {
     }
   };
 
+  const latestLog = state?.combatLog[0];
   useEffect(() => {
-    if (!state) return;
-    const latestLog = state.combatLog[0];
     if (latestLog && latestLog.satiricalEvent && latestLog.tick !== lastLogTick.current) {
       lastLogTick.current = latestLog.tick;
       const id = nextAnnId.current++;
@@ -372,15 +371,13 @@ export default function GameDashboard() {
         setAnnouncements(prev => prev.filter(a => a.id !== id));
       }, 5000);
     }
-  }, [state?.combatLog]);
+  }, [latestLog]);
 
   const step = useCallback(() => {
     if (!balance) return;
     setState(prev => {
       if (!prev) return prev;
-      const next = gameTick(prev, balance);
-      
-      return next;
+      return gameTick(prev, balance);
     });
   }, [balance]);
 
@@ -394,21 +391,18 @@ export default function GameDashboard() {
     setState(prev => prev ? { ...prev, speed } : null);
   };
 
+  const speed = state?.speed;
+  const running = state?.running;
+  const gameOver = state?.gameOver;
   useEffect(() => {
-    if (state) sounds.gameSpeed = state.speed;
-  }, [state?.speed]);
+    if (speed !== undefined) sounds.gameSpeed = speed;
+  }, [speed]);
 
   useEffect(() => {
-    if (!state) return;
-    if (state.running && gameStarted) {
-      intervalRef.current = setInterval(step, 1000 / state.speed);
-    } else if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-    }
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, [state?.running, state?.speed, step, gameStarted]);
+    if (!running || gameOver || !gameStarted || speed === undefined) return;
+    const interval = setInterval(step, Math.min(1000, Math.max(16, 1000 / speed)));
+    return () => clearInterval(interval);
+  }, [running, speed, gameOver, gameStarted, step]);
 
   const handleResearch = (id: string) => {
     if (!balance) return;
@@ -421,18 +415,17 @@ export default function GameDashboard() {
     });
   };
   
-  const handleAction = (fn: any, ...args: any[]) => {
+  const handleAction = (action: (state: GameState, balance: BalanceConfig) => GameState) => {
     if (!balance) return;
-    let sound: any = 'click';
-    if (fn.name === 'publicTax' || fn.name === 'issueBonds' || fn.name === 'activateFearBusiness') sound = 'finance';
-    sounds.play(sound);
+    const isFinancialAction = action === publicTax || action === issueBonds || action === activateFearBusiness;
+    sounds.play(isFinancialAction ? 'finance' : 'click');
     setState(prev => {
       if (!prev) return null;
-      let next = fn(prev, balance, ...args);
-      if (activeMission && fn === buyStrike && next.coalition.strikeStock.producing) {
+      let next = action(prev, balance);
+      if (activeMission && action === buyStrike && next.coalition.strikeStock.producing) {
         next = { ...next, running: true };
       }
-      if (activeMission?.id === 'the_shield' && fn === buyPatriot && prev.coalition.patriots === 0 && next.coalition.patriots > 0) {
+      if (activeMission?.id === 'the_shield' && action === buyPatriot && prev.coalition.patriots === 0 && next.coalition.patriots > 0) {
         next = regimeLaunchMissiles(next, 5);
         next = { ...next, running: true };
       }
@@ -659,16 +652,6 @@ export default function GameDashboard() {
     if (next) void handleStartCampaign(next.id);
   };
 
-  useEffect(() => {
-    if (!state) return;
-    if (intervalRef.current) clearInterval(intervalRef.current);
-    if (state.running && !state.gameOver && gameStarted) {
-      const ms = Math.min(1000, Math.max(16, 1000 / state.speed));
-      intervalRef.current = setInterval(step, ms);
-    }
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
-  }, [state?.running, state?.speed, state?.gameOver, gameStarted, step]);
-
   if (!balance || !state) {
     return <div className="fixed inset-0 bg-[#0a0c10] flex items-center justify-center text-primary font-display text-2xl animate-pulse tracking-[0.2em] text-center">INITIATING<br/>ASYMMETRIC WARFARE ENGINE...</div>;
   }
@@ -724,7 +707,7 @@ export default function GameDashboard() {
   const regimeDensity = Math.max(0.08, Math.min(1, state.regime.dispersion / 100));
 
   if (showOpening) {
-    return <OpeningSequence onComplete={() => setShowOpening(false)} />;
+    return <OpeningSequence onComplete={finishOpening} />;
   }
 
   if (!gameStarted && !showIntro) {

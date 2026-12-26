@@ -13,7 +13,10 @@ class SoundManager {
 
   private init() {
     if (!this.ctx) {
-      this.ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      const { webkitAudioContext } = window as Window & { webkitAudioContext?: typeof AudioContext };
+      const AudioContextConstructor = window.AudioContext || webkitAudioContext;
+      if (!AudioContextConstructor) return;
+      this.ctx = new AudioContextConstructor();
       
       // Generate White Noise Buffer
       const bufferSize = this.ctx.sampleRate * 2;
@@ -113,11 +116,12 @@ class SoundManager {
       case 'launch_missile':
         n(0.5, 0.05, 1500 * (0.9 + Math.random() * 0.2));
         break;
-      case 'launch_strike':
+      case 'launch_strike': {
         const rS = 0.9 + Math.random() * 0.2;
         n(0.15 * rS, 0.1, 400 * rS);
         t(100 * rS, 'sine', 0.1 * rS, 0.05, 40 * rS);
         break;
+      }
       case 'launch_fighter':
         n(0.8, 0.07, 1800 * (0.9 + Math.random() * 0.2));
         break;
@@ -129,22 +133,25 @@ class SoundManager {
           }, (i * 40) / sMod);
         }
         break;
-      case 'intercept':
+      case 'intercept': {
         const rInt = 0.8 + Math.random() * 0.4;
         n(0.15 * rInt, 0.1, 2000 * rInt);
         t(120 * rInt, 'sawtooth', 0.1 * rInt, 0.05, 30 * rInt);
         break;
-      case 'impact':
+      }
+      case 'impact': {
         const rImp = 0.7 + Math.random() * 0.6;
         n(0.2 * rImp, 0.15, 1200 * rImp);
         t(80 * rImp, 'sawtooth', 0.15 * rImp, 0.1, 20 * rImp);
         break;
-      case 'heavy_impact':
+      }
+      case 'heavy_impact': {
         const rH = 0.8 + Math.random() * 0.4;
         n(0.4 * rH, 0.2, 800 * rH);
         t(60 * rH, 'sawtooth', 0.3 * rH, 0.15, 10 * rH);
         break;
-      case 'triple_boom':
+      }
+      case 'triple_boom': {
         const rT = 0.8 + Math.random() * 0.4;
         n(0.3 * rT, 0.15, 1000 * rT);
         setTimeout(() => n(0.4 * rT, 0.18, 600 * rT), (100 * rT) / sMod);
@@ -153,6 +160,7 @@ class SoundManager {
           t(40 * rT, 'sawtooth', 0.5 * rT, 0.2, 10 * rT);
         }, (220 * rT) / sMod);
         break;
+      }
       case 'scan':
         t(600, 'sine', 0.1, 0.05, 1200);
         break;

@@ -1,4 +1,4 @@
-import type { BalanceConfig } from './balance';
+import type { BalancePatch } from './balance';
 import type { GameState, PlayerRole } from './types';
 
 export type CampaignMissionId = 'first_fire' | 'the_shield' | 'cost_of_war' | 'eyes_on_target' | 'war_machine';
@@ -35,7 +35,7 @@ export interface CampaignMission {
   seed: number;
   allowedActions: CampaignAction[];
   steps: CampaignStep[];
-  config: Partial<BalanceConfig>;
+  config: BalancePatch;
 }
 
 export type CampaignOutcome = 'success' | 'failure' | null;
@@ -116,10 +116,7 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           interceptorStock: 0,
           miniguns: 0,
           radarSpots: 0,
-        } as BalanceConfig['coalition']['initial'],
-        economy: {
-          naturalEconomyDecayPerTick: 0,
-        } as BalanceConfig['coalition']['economy'],
+        },
       },
       regime: {
         initial: {
@@ -133,17 +130,17 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           initialMissileStock: 0,
           droneProductionTime: 999,
           missileProductionTime: 999,
-        } as BalanceConfig['regime']['initial'],
+        },
         economy: {
           moneyRegenBase: 0,
           moneyRegenPerAliveBase: 0,
           fervorDecay: 0,
-        } as BalanceConfig['regime']['economy'],
+        },
       },
       simulation: {
         combat: {
           naturalSupportDecayPerTick: 0,
-        } as BalanceConfig['simulation']['combat'],
+        },
       },
     },
   },
@@ -209,15 +206,12 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           miniguns: 0,
           radarSpots: 1,
           fogOfWarLimit: 0.9,
-        } as BalanceConfig['coalition']['initial'],
+        },
         patriots: {
           interceptorsPerPatriot: 6,
           interceptorsGrantedOnPurchase: 6,
           minInterceptorReloadTicks: 1,
         },
-        economy: {
-          naturalEconomyDecayPerTick: 0,
-        } as BalanceConfig['coalition']['economy'],
       },
       regime: {
         initial: {
@@ -231,18 +225,18 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           initialMissileStock: 5,
           droneProductionTime: 999,
           missileProductionTime: 999,
-        } as BalanceConfig['regime']['initial'],
+        },
         economy: {
           moneyRegenBase: 0,
           moneyRegenPerAliveBase: 0,
           fervorDecay: 0,
-        } as BalanceConfig['regime']['economy'],
+        },
       },
       simulation: {
         combat: {
           naturalSupportDecayPerTick: 0,
           patriotBackupRange: 0.25,
-        } as BalanceConfig['simulation']['combat'],
+        },
       },
     },
   },
@@ -313,7 +307,7 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           interceptorStock: 0,
           miniguns: 0,
           radarSpots: 0,
-        } as BalanceConfig['coalition']['initial'],
+        },
         bonds: {
           debtAmount: 6_000,
           incomePerTick: 60,
@@ -330,7 +324,7 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           maintenancePerPatriot: 20,
           maintenancePerMinigun: 5,
           maintenancePerRadar: 10,
-        } as BalanceConfig['coalition']['economy'],
+        },
       },
       regime: {
         initial: {
@@ -344,20 +338,20 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           initialMissileStock: 0,
           droneProductionTime: 999,
           missileProductionTime: 999,
-        } as BalanceConfig['regime']['initial'],
+        },
         economy: {
           moneyRegenBase: 0,
           moneyRegenPerAliveBase: 0,
           fervorDecay: 0,
-        } as BalanceConfig['regime']['economy'],
+        },
       },
       simulation: {
         autoBuy: {
           strikeOrderDebt: 2_500,
-        } as BalanceConfig['simulation']['autoBuy'],
+        },
         combat: {
           naturalSupportDecayPerTick: 0.04,
-        } as BalanceConfig['simulation']['combat'],
+        },
       },
     },
   },
@@ -438,7 +432,7 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           radarSpotCost: 1_000,
           fogOfWarLimit: 0.25,
           scanBaseCost: 400,
-        } as BalanceConfig['coalition']['initial'],
+        },
         patriots: {
           interceptorsPerPatriot: 5,
           interceptorsGrantedOnPurchase: 5,
@@ -447,10 +441,10 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
         fog: {
           radarSpotVisibilityPerSpot: 0.45,
           radarMaxVisibility: 0.9,
-        } as BalanceConfig['coalition']['fog'],
+        },
         scan: {
           activeTicks: 20,
-        } as BalanceConfig['coalition']['scan'],
+        },
       },
       regime: {
         initial: {
@@ -464,18 +458,18 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           initialMissileStock: 3,
           droneProductionTime: 999,
           missileProductionTime: 999,
-        } as BalanceConfig['regime']['initial'],
+        },
         economy: {
           moneyRegenBase: 0,
           moneyRegenPerAliveBase: 0,
           fervorDecay: 0,
-        } as BalanceConfig['regime']['economy'],
+        },
       },
       simulation: {
         combat: {
           naturalSupportDecayPerTick: 0.03,
           patriotBackupRange: 0.35,
-        } as BalanceConfig['simulation']['combat'],
+        },
       },
     },
   },
@@ -557,7 +551,7 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           radarSpotCost: 1_500,
           fogOfWarLimit: 0.2,
           scanBaseCost: 600,
-        } as BalanceConfig['coalition']['initial'],
+        },
         patriots: {
           interceptorsPerPatriot: 5,
           interceptorsGrantedOnPurchase: 5,
@@ -577,10 +571,10 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
         fog: {
           radarSpotVisibilityPerSpot: 0.4,
           radarMaxVisibility: 0.9,
-        } as BalanceConfig['coalition']['fog'],
+        },
         scan: {
           activeTicks: 16,
-        } as BalanceConfig['coalition']['scan'],
+        },
       },
       regime: {
         initial: {
@@ -594,12 +588,12 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           initialMissileStock: 7,
           droneProductionTime: 999,
           missileProductionTime: 999,
-        } as BalanceConfig['regime']['initial'],
+        },
         economy: {
           moneyRegenBase: 0,
           moneyRegenPerAliveBase: 0,
           fervorDecay: 0,
-        } as BalanceConfig['regime']['economy'],
+        },
       },
       upgrades: {
         c_precision: {
@@ -608,13 +602,13 @@ export const CAMPAIGN_MISSIONS: CampaignMission[] = [
           baseCost: 1_000,
           strikeAccuracyPerLevel: 0.65,
         },
-      } as BalanceConfig['upgrades'],
+      },
       simulation: {
         combat: {
           naturalSupportDecayPerTick: 0.06,
           missileImpactSupportMultiplier: 3,
           patriotBackupRange: 0.35,
-        } as BalanceConfig['simulation']['combat'],
+        },
       },
     },
   },

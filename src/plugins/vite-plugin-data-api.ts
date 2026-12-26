@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
 
 const dataDir = path.resolve(process.cwd(), 'src/data');
@@ -10,7 +11,7 @@ function ensureDataDir() {
   }
 }
 
-function handleDataRequest(req: any, res: any, file: string) {
+function handleDataRequest(req: IncomingMessage, res: ServerResponse, file: string) {
   ensureDataDir();
   const filePath = path.join(dataDir, `${file}.json`);
 
@@ -35,7 +36,7 @@ function handleDataRequest(req: any, res: any, file: string) {
     }
   } else if (req.method === 'POST') {
     let body = '';
-    req.on('data', (chunk: any) => {
+    req.on('data', (chunk: Buffer) => {
       body += chunk.toString();
     });
     req.on('end', () => {

@@ -242,8 +242,8 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     }
   }, [state.coalition.flyingFighters]);
 
-  const spawnProjectile = useCallback((type: 'missile' | 'drone' | 'strike' | 'fighter', delay = 0, tx?: number, ty?: number, volleyWeight = 1) => {
-    const startX = type === 'strike' || type === 'fighter' ? 0.05 + Math.random() * 0.05 : 0.8 + Math.random() * 0.1;
+  const spawnProjectile = useCallback((type: 'missile' | 'drone' | 'strike', delay = 0, tx?: number, ty?: number, volleyWeight = 1) => {
+    const startX = type === 'strike' ? 0.05 + Math.random() * 0.05 : 0.8 + Math.random() * 0.1;
     const startY = 0.1 + Math.random() * 0.8;
     
     let targetX = tx ?? 0.5, targetY = ty ?? 0.5;
@@ -257,8 +257,6 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
           targetX = b.x;
           targetY = b.y;
         }
-      } else if (type === 'fighter') {
-        targetX = 0.8; targetY = 0.1 + Math.random() * 0.8;
       } else {
         targetX = 0.08; targetY = 0.1 + Math.random() * 0.8;
       }
@@ -271,7 +269,7 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     }
 
     // SPEED SYNC: state.speed / flightTicks
-    const flightTicks = type === 'missile' ? MISSILE_FLIGHT_TIME : type === 'drone' ? DRONE_FLIGHT_TIME : type === 'strike' ? STRIKE_FLIGHT_TIME : 25;
+    const flightTicks = type === 'missile' ? MISSILE_FLIGHT_TIME : type === 'drone' ? DRONE_FLIGHT_TIME : STRIKE_FLIGHT_TIME;
     const baseSpeed = 1.0 / flightTicks;
     const mSpeed = baseSpeed * state.speed;
 
@@ -283,7 +281,7 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
       progress: 0, intercepted: false, interceptAt: 1,
       trail: [],
       wobble: type === 'drone' ? 10 + Math.random() * 8 : type === 'missile' ? 0.5 + Math.random() * 0.5 : 0,
-      size: type === 'drone' ? 2 : type === 'missile' ? 5 : type === 'fighter' ? 3 : 5,
+      size: type === 'drone' ? 2 : 5,
       alive: true, explosionTimer: 0,
       returning: false,
       delay,
@@ -345,7 +343,6 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
     missiles: state.regime.totalMissilesLaunched, 
     drones: state.regime.totalDronesLaunched, 
     strikes: state.coalition.totalStrikes,
-    fighters: state.coalition.fightersOnPatrol 
   });
   
   useEffect(() => {
@@ -396,12 +393,12 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
       last.strikes = state.coalition.totalStrikes;
     }
 
-    if (state.coalition.fightersOnPatrol > last.fighters) {
-      const delta = state.coalition.fightersOnPatrol - last.fighters;
-      for (let i = 0; i < delta; i++) spawnProjectile('fighter', i * 0.2);
-      last.fighters = state.coalition.fightersOnPatrol;
-    }
-  }, [state.regime.totalMissilesLaunched, state.regime.totalDronesLaunched, state.coalition.totalStrikes, state.coalition.fightersOnPatrol, state.speed, spawnProjectile]);
+  }, [
+    state.regime.totalMissilesLaunched, state.regime.flyingMissiles,
+    state.regime.totalDronesLaunched, state.regime.flyingDrones,
+    state.coalition.totalStrikes, state.coalition.flyingStrikes,
+    state.speed, spawnProjectile,
+  ]);
 
   // Interception Watcher
   const lastHandledInterceptsRef = useRef({ 
@@ -424,7 +421,6 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
         missiles: state.regime.totalMissilesLaunched, 
         drones: state.regime.totalDronesLaunched, 
         strikes: state.coalition.totalStrikes,
-        fighters: state.coalition.fightersOnPatrol 
       };
       lastHandledInterceptsRef.current = { 
         shots: state.coalition.totalPatriotShots,
@@ -436,7 +432,11 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
       prevCountsRef.current = { patriots: 0, miniguns: 0, radars: 0, baseIds: '' };
       coalitionPositionsRef.current.clear();
     }
-  }, [state.tick, state.regime.totalMissilesLaunched, state.regime.totalDronesLaunched, state.coalition.totalStrikes, state.coalition.fightersOnPatrol, state.coalition.totalPatriotShots, state.coalition.totalDronesIntercepted]);
+  }, [
+    state.tick, state.regime.totalMissilesLaunched, state.regime.totalDronesLaunched,
+    state.coalition.totalStrikes, state.coalition.totalPatriotShots, state.coalition.totalDronesIntercepted,
+    state.coalition.totalMinigunKills, state.coalition.totalDronePatriotKills, state.coalition.totalMinigunBullets,
+  ]);
 
   useEffect(() => {
     const last = lastHandledInterceptsRef.current;
@@ -515,7 +515,10 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
         spawnVisualInterceptor(t);
       });
     }
-  }, [state.coalition.totalPatriotShots, state.coalition.totalMinigunKills, state.coalition.totalDronePatriotKills, spawnVisualInterceptor]);
+  }, [
+    state.coalition.totalPatriotShots, state.coalition.totalMinigunKills, state.coalition.totalDronePatriotKills,
+    state.coalition.totalMinigunBullets, state.coalition.minigunProjectileSpeed, state.speed, spawnVisualInterceptor,
+  ]);
 
   useImperativeHandle(ref, () => ({
     launchDrones: (n) => {}, // now handled by state
@@ -1219,7 +1222,7 @@ const Battlefield = forwardRef<BattlefieldHandle, { state: GameState; onImpact?:
 
     animRef.current = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(animRef.current);
-  }, []);
+  }, [onImpact, onIntercept]);
 
   // Resize
   useEffect(() => {
